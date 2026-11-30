@@ -77,10 +77,12 @@ router.get("/med/transactions", requireRole("owner", "admin", "developer", "view
   try {
     const orgId = req.dashboardAuth!.organizationId;
     const env = req.dashboardAuth!.environment;
+    // Colunas alinhadas ao schema em produção (fee/net/provider_reference).
+    // Não selecionar provider_response/metadata — podem não existir no banco real.
     const { data, error } = await supabaseAdmin
       .from("withdrawal_requests")
       .select(
-        "id, amount, net, fee, currency, status, pix_key, pix_key_type, created_at, provider_reference, provider_response, metadata"
+        "id, amount, net, fee, currency, status, pix_key, pix_key_type, created_at, provider_reference"
       )
       .eq("organization_id", orgId)
       .eq("environment", env)
