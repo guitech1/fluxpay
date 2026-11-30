@@ -39,7 +39,7 @@ const TYPE_LABEL: Record<string, string> = {
 function statusLabel(status: string): { text: string; tone: "ok" | "warn" | "bad" | "neutral" } {
   switch (status) {
     case "completed":
-      return { text: "Pix realizado", tone: "ok" };
+      return { text: "Pix enviado", tone: "ok" };
     case "processing":
     case "approved":
       return { text: "Em processamento", tone: "warn" };
@@ -66,7 +66,6 @@ export function PixReceipt({ data, onClose }: Props) {
   async function handleDownload() {
     if (!ref.current) return;
     try {
-      // Prefer html2canvas if present; otherwise print-friendly fallback
       const html2canvas = (window as any).html2canvas;
       if (typeof html2canvas === "function") {
         const canvas = await html2canvas(ref.current, { scale: 2, backgroundColor: "#0b0f14" });
@@ -76,7 +75,6 @@ export function PixReceipt({ data, onClose }: Props) {
         link.click();
         return;
       }
-      // Fallback: open print dialog focused on receipt
       const w = window.open("", "_blank");
       if (!w) return;
       w.document.write(`
@@ -176,7 +174,7 @@ export function PixReceipt({ data, onClose }: Props) {
 
         {!isCompleted && (
           <p className="fxb-row-sub" style={{ marginBottom: 12 }}>
-            Este comprovante só recebe o status “Pix realizado” após confirmação efetiva do provedor.
+            Este comprovante só recebe o status “Pix enviado” após confirmação efetiva do provedor.
           </p>
         )}
 
@@ -247,7 +245,7 @@ export function PixReceipt({ data, onClose }: Props) {
           )}
           {data.provider_reference && (
             <p className="fxb-row-sub" style={{ wordBreak: "break-all" }}>
-              Ref. NexusPag: {data.provider_reference}
+              Ref. provedor: {data.provider_reference}
             </p>
           )}
         </div>
