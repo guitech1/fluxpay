@@ -13,7 +13,7 @@ export default async function ComprovantesPage() {
     supabase
       .from("withdrawal_requests")
       .select(
-        "id, net, fee, amount, currency, status, pix_key_type, created_at, provider_reference"
+        "id, net, fee, amount, currency, status, pix_key_type, created_at, provider_reference, provider_response, metadata"
       )
       .eq("organization_id", organization.id)
       .eq("environment", environment)
@@ -53,7 +53,7 @@ export default async function ComprovantesPage() {
         </Link>
         <ScreenHeader
           title="Comprovantes"
-          description="Pix e saques com status real do provedor"
+          description="Pix enviados com status real do provedor"
         />
       </div>
 
