@@ -72,13 +72,12 @@ router.patch("/theme", requireRole("owner", "admin", "developer", "viewer"), asy
   }
 });
 
-/** Pix elegíveis para MED (enviados / processando). */
+/** Pix elegíveis para MED — qualquer envio da carteira, menos rejeitado/falhou. */
 router.get("/med/transactions", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
     const orgId = req.dashboardAuth!.organizationId;
     const env = req.dashboardAuth!.environment;
-    // Colunas alinhadas ao schema em produção (fee/net/provider_reference).
-    // Não selecionar provider_response/metadata — podem não existir no banco real.
+
     const { data, error } = await supabaseAdmin
       .from("withdrawal_requests")
       .select(
@@ -86,12 +85,24 @@ router.get("/med/transactions", requireRole("owner", "admin", "developer", "view
       )
       .eq("organization_id", orgId)
       .eq("environment", env)
-      .in("status", ["completed", "processing"])
+      .in("status", ["completed", "processing", "approved", "pending"])
       .order("created_at", { ascending: false })
-      .limit(40);
+      .limit(50);
 
-    if (error) throw error;
-    res.json({ data: data || [] });
+    if (error) {
+      console.error("[med/transactions]", error.message, { orgId, env });
+      throw error;
+    }
+
+    // Normaliza valores (centavos) para o front
+    const rows = (data || []).map((row: Record<string, unknown>) => ({
+      ...row,
+      amount: Number(row.amount ?? 0),
+      net: Number(row.net ?? row.amount ?? 0),
+      fee: Number(row.fee ?? 0),
+    }));
+
+    res.json({ data: rows });
   } catch (err) {
     next(err);
   }
