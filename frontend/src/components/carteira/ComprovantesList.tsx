@@ -17,6 +17,8 @@ type Row = {
   provider_reference?: string | null;
   pix_key_masked?: string | null;
   e2e_id?: string | null;
+  provider_response?: unknown;
+  metadata?: unknown;
 };
 
 interface Props {
@@ -32,6 +34,39 @@ function splitProviderRef(ref?: string | null): { id: string | null; e2e: string
     return { id: a || null, e2e: b || null };
   }
   return { id: ref, e2e: null };
+}
+
+function pickReceiverName(row: Row): string | null {
+  const pr = (row.provider_response && typeof row.provider_response === "object"
+    ? row.provider_response
+    : {}) as Record<string, unknown>;
+  const md = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<
+    string,
+    unknown
+  >;
+  const raw = (pr.raw && typeof pr.raw === "object" ? pr.raw : null) as Record<string, unknown> | null;
+  const withdrawal =
+    raw && typeof raw.withdrawal === "object"
+      ? (raw.withdrawal as Record<string, unknown>)
+      : null;
+
+  const candidates = [
+    pr.receiver_name,
+    pr.recipient_name,
+    pr.beneficiary_name,
+    md.receiver_name,
+    raw?.recipient_name,
+    raw?.beneficiary_name,
+    raw?.receiver_name,
+    withdrawal?.recipient_name,
+    withdrawal?.beneficiary_name,
+    withdrawal?.receiver_name,
+  ];
+
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) return c.trim();
+  }
+  return null;
 }
 
 export function ComprovantesList({ rows, payerName, payerDocumentMasked }: Props) {
@@ -60,6 +95,7 @@ export function ComprovantesList({ rows, payerName, payerDocumentMasked }: Props
     <div className="fxb-list">
       {rows.map((w, i) => {
         const { id: provId, e2e } = splitProviderRef(w.provider_reference);
+        const receiverName = pickReceiverName(w);
         return (
           <button
             key={w.id}
@@ -81,7 +117,7 @@ export function ComprovantesList({ rows, payerName, payerDocumentMasked }: Props
                 e2e_id: w.e2e_id || e2e,
                 payer_name: payerName ?? null,
                 payer_document_masked: payerDocumentMasked ?? null,
-                receiver_name: null,
+                receiver_name: receiverName,
                 receiver_document_masked: null,
                 receiver_institution: null,
               })
@@ -107,7 +143,7 @@ export function ComprovantesList({ rows, payerName, payerDocumentMasked }: Props
                   }}
                 >
                   {w.status === "completed"
-                    ? "Realizado"
+                    ? "Pix enviado"
                     : w.status === "processing"
                       ? "Processando"
                       : w.status}
@@ -115,6 +151,7 @@ export function ComprovantesList({ rows, payerName, payerDocumentMasked }: Props
               </p>
               <p className="fxb-row-sub">
                 {formatDate(w.created_at)} ·{" "}
+                {receiverName ? `Para ${receiverName} · ` : ""}
                 {w.pix_key_type === "qrc" ? "QR / Copia e cola" : "Chave"}
               </p>
             </div>
