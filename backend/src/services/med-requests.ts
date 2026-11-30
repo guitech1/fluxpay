@@ -10,6 +10,8 @@ export const MED_REASON_LABELS: Record<MedReason, string> = {
   no_agreement: "Vendedor não entrou em acordo",
 };
 
+const CONTESTABLE_STATUSES = ["completed", "processing", "approved", "pending"];
+
 function assertPhone(phone: string): string {
   const digits = (phone || "").replace(/\D/g, "");
   if (digits.length < 10 || digits.length > 13) {
@@ -54,11 +56,11 @@ export async function createMedRequest(params: {
     throw new AppError(404, "not_found", "Transação não encontrada.");
   }
 
-  if (!["completed", "processing"].includes(String(wd.status))) {
+  if (!CONTESTABLE_STATUSES.includes(String(wd.status))) {
     throw new AppError(
       400,
       "invalid_request",
-      "Só é possível contestar Pix já enviados ou em processamento."
+      "Só é possível contestar Pix enviados (ou em andamento). Status atual: " + wd.status
     );
   }
 
