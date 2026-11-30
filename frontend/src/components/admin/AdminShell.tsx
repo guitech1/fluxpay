@@ -31,6 +31,7 @@ const NAV = [
   { href: "/admin/users", label: "Usuários", icon: Users },
   { href: "/admin/payments", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/withdrawals", label: "Saques", icon: Banknote },
+  { href: "/admin/med", label: "MED", icon: ShieldAlert },
   { href: "/admin/fluxpay-card", label: "FluxPay Card", icon: CreditCard },
   { href: "/admin/acquirers", label: "Adquirentes", icon: Network },
   { href: "/admin/ranking", label: "Ranking", icon: Trophy },
