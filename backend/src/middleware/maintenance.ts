@@ -83,8 +83,9 @@ async function isPlatformAdminRequest(req: Request): Promise<boolean> {
  *     e protegida por platformAdminAuth, entao "passar" aqui nao abre nada:
  *     quem nao esta em platform_admins continua recebendo 404.
  *   - /health       — o monitoramento precisa continuar respondendo.
- *   - /v1/webhooks/nexuspag — recusar faria o adquirente gastar tentativas de
+ *   - /v1/webhooks/* — recusar faria o adquirente gastar tentativas de
  *     retry e, no limite, perder a confirmacao de um PIX ja pago.
+ *     Cobre NexusPag (/nexuspag), SmokePay/Gotham/Profanus (/provider), etc.
  *
  * Para o resto (/v1/* do lojista e /dashboard-api/*), o escopo decide quem e
  * afetado e `allow_admins` decide se a equipe da FluxPay continua operando
@@ -97,7 +98,7 @@ export function maintenanceGuard(req: Request, res: Response, next: NextFunction
   if (
     path.startsWith("/admin-api") ||
     path === "/health" ||
-    path.startsWith("/v1/webhooks/nexuspag")
+    path.startsWith("/v1/webhooks")
   ) {
     next();
     return;
