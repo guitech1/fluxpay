@@ -17,7 +17,6 @@ export default async function ComprovantesPage() {
       )
       .eq("organization_id", organization.id)
       .eq("environment", environment)
- dual
       .in("status", ["completed", "processing", "failed", "rejected", "pending"])
       .order("created_at", { ascending: false })
       .limit(40),
