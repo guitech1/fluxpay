@@ -25,7 +25,7 @@ router.get("/summary", requireRole("owner", "admin", "developer", "viewer"), asy
   }
 });
 
-router.post("/pix-pin", requireRole("owner", "admin"), async (req, res, dec, next) => {
+router.post("/pix-pin", requireRole("owner", "admin"), async (req, res, next) => {
   try {
     const schema = z.object({
       pix_pin: z.string().min(4).max(8),
