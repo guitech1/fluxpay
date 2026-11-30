@@ -23,7 +23,7 @@ export const MOVE_LABELS: Record<string, string> = {
   charge: "Cobrança recebida",
   refund: "Reembolso",
   fee: "Taxa",
-  payout: "Saque via Pix",
+  payout: "Pix enviado",
   adjustment: "Ajuste",
 };
 
