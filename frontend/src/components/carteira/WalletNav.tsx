@@ -2,13 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, CreditCard, ArrowLeftRight, FileText, Settings2, Store, Percent } from "lucide-react";
+import {
+  LayoutGrid,
+  CreditCard,
+  ArrowLeftRight,
+  FileText,
+  Settings2,
+  Store,
+  Percent,
+  ShieldAlert,
+} from "lucide-react";
 import { PixMark } from "./PixMark";
 
 const TABS = [
   { href: "/dashboard/carteira", label: "Visão geral", exact: true, kind: "grid" as const },
   { href: "/dashboard/carteira/caixa", label: "Modo Caixa", exact: false, kind: "caixa" as const },
   { href: "/dashboard/carteira/pix", label: "Pix", exact: false, kind: "pix" as const },
+  { href: "/dashboard/carteira/med", label: "MED", exact: false, kind: "med" as const },
   { href: "/dashboard/carteira/splits", label: "Splits", exact: false, kind: "splits" as const },
   {
     href: "/dashboard/carteira/cartao",
@@ -35,15 +45,17 @@ function TabIcon({ kind }: { kind: (typeof TABS)[number]["kind"] }) {
       ? LayoutGrid
       : kind === "caixa"
         ? Store
-        : kind === "splits"
-          ? Percent
-          : kind === "card"
-            ? CreditCard
-            : kind === "extrato"
-              ? ArrowLeftRight
-              : kind === "docs"
-                ? FileText
-                : Settings2;
+        : kind === "med"
+          ? ShieldAlert
+          : kind === "splits"
+            ? Percent
+            : kind === "card"
+              ? CreditCard
+              : kind === "extrato"
+                ? ArrowLeftRight
+                : kind === "docs"
+                  ? FileText
+                  : Settings2;
   return (
     <span className="fxb-tab-ico">
       <Icon size={16} />
@@ -67,7 +79,14 @@ export function WalletNav() {
             aria-current={active ? "page" : undefined}
           >
             <TabIcon kind={tab.kind} />
-            <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 1 }}>
+            <span
+              style={{
+                display: "inline-flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: 1,
+              }}
+            >
               <span>{tab.label}</span>
               {"badge" in tab && tab.badge ? (
                 <span
