@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
-import { platformAdminAuth, requirePlatformRole } from "../middleware/admin-auth.js";
+import { platformAdminAuth, requireAdminRole } from "../middleware/admin-auth.js";
 import { listAllMedRequests, updateMedRequestStatus } from "../services/med-requests.js";
 
 const router = Router();
 router.use(platformAdminAuth);
 
-router.get("/med", requirePlatformRole("superadmin", "admin", "support"), async (req, res, next) => {
+router.get("/med", requireAdminRole("superadmin", "admin", "support"), async (req, res, next) => {
   try {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
     const data = await listAllMedRequests({ status, limit: 100 });
@@ -18,7 +18,7 @@ router.get("/med", requirePlatformRole("superadmin", "admin", "support"), async 
 
 router.patch(
   "/med/:id",
-  requirePlatformRole("superadmin", "admin", "support"),
+  requireAdminRole("superadmin", "admin", "support"),
   async (req, res, next) => {
     try {
       const schema = z.object({
