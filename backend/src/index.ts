@@ -37,6 +37,7 @@ import nexusCardDashboardRouter from "./routes/nexus-card-dashboard.js";
 import adminWithdrawalApprovalRouter from "./routes/admin-withdrawal-approval.js";
 import cpfLookupDashboardRouter from "./routes/cpf-lookup-dashboard.js";
 import smokeSubaccountsDashboardRouter from "./routes/smoke-subaccounts-dashboard.js";
+import adminMedRouter from "./routes/admin-med.js";
 
 const app = express();
 
@@ -122,7 +123,7 @@ app.get("/health", (_req, res) => {
   res.json({
     status: "ok",
     service: "fluxpay-api",
-    version: "0.6.3-smoke-subaccounts",
+    version: "0.6.4-med",
     stores: {
       financial: "supabase",
       ranking_participants: label,
@@ -173,6 +174,7 @@ app.use("/admin-api", supportAdminRouter);
 app.use("/admin-api/fluxpay-card", fluxpayCardAdminRouter);
 app.use("/admin-api", rankingAdminRouter);
 app.use("/admin-api", adminWithdrawalApprovalRouter);
+app.use("/admin-api", adminMedRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
