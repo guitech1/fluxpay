@@ -19,6 +19,8 @@
     radial-gradient(60% 40% at 100% 0%, rgba(59, 130, 246, 0.18), transparent 55%),
     linear-gradient(180deg, var(--fx-bg-2) 0%, var(--fx-bg) 42%) !important;
 }
+/* Tema claro: data-theme no container (persistente) + html.light (legado) */
+.fxb[data-theme="light"],
 html.light .fxb {
   --fx-bg: #f8fafc !important;
   --fx-bg-2: #eef2ff !important;
