@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { dashboardFetch } from "@/lib/dashboard-api";
+
+function applyWalletTheme(next: "dark" | "light") {
+  if (typeof document === "undefined") return;
+  const root = document.querySelector(".fxb") as HTMLElement | null;
+  if (root) root.setAttribute("data-theme", next);
+  document.documentElement.classList.toggle("light", next === "light");
+}
 
 export default function CarteiraConfigPage() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -12,6 +19,29 @@ export default function CarteiraConfigPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const json = await dashboardFetch<{ data: { theme_preference?: string } | null }>(
+          "/digital-account/summary"
+        );
+        const pref = json?.data?.theme_preference === "light" ? "light" : "dark";
+        if (!cancelled) {
+          setTheme(pref);
+          applyWalletTheme(pref);
+          setLoaded(true);
+        }
+      } catch {
+        if (!cancelled) setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function saveTheme(next: "dark" | "light") {
     setBusy(true);
@@ -23,7 +53,7 @@ export default function CarteiraConfigPage() {
         body: { theme: next },
       });
       setTheme(next);
-      document.documentElement.classList.toggle("light", next === "light");
+      applyWalletTheme(next);
       setMsg("Tema salvo.");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Erro ao salvar tema");
@@ -75,7 +105,7 @@ export default function CarteiraConfigPage() {
         <div className="flex gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !loaded}
             onClick={() => saveTheme("dark")}
             className={`flex-1 rounded-xl border px-4 py-3 text-sm ${
               theme === "dark" ? "border-red-500 bg-red-500/10" : "border-white/10"
@@ -85,7 +115,7 @@ export default function CarteiraConfigPage() {
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !loaded}
             onClick={() => saveTheme("light")}
             className={`flex-1 rounded-xl border px-4 py-3 text-sm ${
               theme === "light" ? "border-red-500 bg-red-500/10" : "border-white/10"
