@@ -15,7 +15,12 @@ export function ScreenHeader({
 }) {
   return (
     <header className="fxb-head fxb-rise">
-      <Link href={backHref} className="fxb-back" aria-label="Voltar">
+      <Link
+        href={backHref}
+        className="fxb-back"
+        aria-label="Voltar"
+        style={{ minWidth: 44, minHeight: 44 }}
+      >
         <ArrowLeft size={18} />
       </Link>
       {icon}
