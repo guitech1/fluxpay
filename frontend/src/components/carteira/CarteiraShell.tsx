@@ -17,17 +17,28 @@ function isCarteiraRoot(pathname: string): boolean {
   return pathname === "/dashboard/carteira" || pathname === "/dashboard/wallet";
 }
 
+function applyWalletTheme(theme: "dark" | "light") {
+  if (typeof document === "undefined") return;
+  const root = document.querySelector(".fxb") as HTMLElement | null;
+  if (root) root.setAttribute("data-theme", theme);
+  // Compatibilidade com CSS legado html.light
+  document.documentElement.classList.toggle("light", theme === "light");
+}
+
 /**
  * Shell client da carteira:
  * - none / needs_kyc → qualquer rota (exceto cadastro) vai para /dashboard/carteira/cadastro; sem submenu
  * - in_review → submenu oculto; tela profissional de análise no root; bloqueia subrotas de operação
  * - approved → comportamento normal
+ * - tema light/dark lido do banco e reaplicado em toda navegação da carteira
  */
 export function CarteiraShell({
   walletKycState,
+  theme = "dark",
   children,
 }: {
   walletKycState: WalletKycState;
+  theme?: "dark" | "light";
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || "";
@@ -36,6 +47,14 @@ export function CarteiraShell({
   const needsCadastro = walletKycState === "none" || walletKycState === "needs_kyc";
   const inReview = walletKycState === "in_review";
   const approved = walletKycState === "approved";
+
+  useEffect(() => {
+    applyWalletTheme(theme);
+    return () => {
+      // Ao sair da carteira, remove o light global para não vazar pro dashboard
+      document.documentElement.classList.remove("light");
+    };
+  }, [theme]);
 
   useEffect(() => {
     if (needsCadastro) {
