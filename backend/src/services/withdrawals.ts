@@ -233,18 +233,26 @@ export async function requestWithdrawal(params: {
 
   const fee = WITHDRAWAL_FEE_CENTS;
   const net = params.amountCents;
+  // Fee-on-top: amount reservado no ledger = valor a receber + taxa
+  const total = net + fee;
 
+  if (!params.correlationId) {
+    throw new AppError(400, "validation_error", "correlation_id e obrigatorio para o saque.");
+  }
+
+  // Assinatura real do RPC (migrations 025/028):
+  // p_user_id, p_amount, p_fee_amount, p_net_amount, p_correlation_id, p_description
   const { data, error } = await supabaseAdmin.rpc("fluxpay_create_withdrawal_request", {
     p_organization_id: params.organizationId,
     p_environment: params.environment,
-    p_amount: params.amountCents,
-    p_fee: fee,
-    p_net: net,
-    p_currency: "BRL",
+    p_user_id: params.requestedBy,
+    p_amount: total,
+    p_fee_amount: fee,
+    p_net_amount: net,
     p_pix_key: params.pixKey.trim(),
     p_pix_key_type: params.pixKeyType,
-    p_requested_by: params.requestedBy,
-    p_correlation_id: params.correlationId || null,
+    p_correlation_id: params.correlationId,
+    p_description: `Saque Pix (${params.pixKeyType})`,
   });
 
   if (error) {
@@ -252,9 +260,17 @@ export async function requestWithdrawal(params: {
     console.error("[withdrawals] atomic reservation failed:", {
       message: error.message,
       code: error.code,
+      details: (error as { details?: string }).details,
+      hint: (error as { hint?: string }).hint,
     });
     if (msg.includes("insufficient") || msg.includes("saldo") || msg.includes("balance")) {
       throw new AppError(400, "insufficient_balance", "Saldo insuficiente para este saque.");
+    }
+    if (msg.includes("correlation_id is required")) {
+      throw new AppError(400, "validation_error", "Falha de idempotencia no saque. Tente novamente.");
+    }
+    if (msg.includes("invalid withdrawal amounts") || msg.includes("must equal net")) {
+      throw new AppError(400, "validation_error", "Valores de saque invalidos. Recarregue e tente de novo.");
     }
     throw new AppError(500, "api_error", "Nao foi possivel reservar o saque. Tente novamente.");
   }
