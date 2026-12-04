@@ -23,7 +23,9 @@
 
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 28px;
   min-height: calc(100vh - 7rem);
   color: var(--fx-text);
@@ -275,7 +277,7 @@ html.light .fxb-round { color: var(--fx-pos); }
 .fxb-btn-row { display: flex; gap: 0.6rem; }
 .fxb-btn-row > * { flex: 1; }
 
-/* Botões e campos herdados (também cobrem formulários já existentes) */
+/* Botões e campos herdados */
 .fxb .btn { border-radius: 999px; min-height: 50px; font-weight: 800; font-size: 0.92rem; }
 .fxb .btn-primary { background: var(--fx-lime); color: var(--fx-ink); }
 .fxb .btn-primary:hover { background: var(--fx-lime-hi); }
@@ -342,7 +344,7 @@ html.light .fxb-round { color: var(--fx-pos); }
 .fxb-quick-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .fxb-details { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 .fxb-details div { background: var(--fx-surface-2); border-radius: 20px; padding: 0.85rem 1rem; }
-.fxb-details span { display: block; font-size: 0.72rem; color: var(--fx-muted); font-weight: 600; }
+.fxb-details span { display: block; font-size: 0.72rem; font-weight: 600; color: var(--fx-muted); }
 .fxb-details strong { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .fxb-recharge { display: flex; gap: 0.6rem; }
 .fxb-recharge input { flex: 1; min-width: 0; }
@@ -365,8 +367,7 @@ html.light .fxb-round { color: var(--fx-pos); }
 .fxb-skel { border-radius: 28px; background: linear-gradient(90deg, var(--fx-surface) 25%, var(--fx-surface-2) 50%, var(--fx-surface) 75%); background-size: 200% 100%; animation: fxb-shimmer 1.4s linear infinite; }
 
 /* ---------- Movimento ---------- */
-@keyframes fxb-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; }
-}
+@keyframes fxb-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes fxb-shimmer { to { background-position: -200% 0; } }
 @keyframes fxb-sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 .fxb-rise { animation: fxb-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
@@ -375,7 +376,15 @@ html.light .fxb-round { color: var(--fx-pos); }
   .fxb *, .fxb *::before, .fxb *::after { animation: none !important; transition: none !important; }
 }
 
-@media (max-width: 380px) {
-  .fxb-act-btn { width: 50px; height: 50px; }
-  .fxb-details { grid-template-columns: 1fr; }
+/* Barra de voltar sempre visível no mobile (chrome do painel some na carteira) */
+.fxb-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--fx-bg);
+  backdrop-filter: blur(10px);
+}
+.fxb-sticky-bar .fxb-back {
+  min-width: 44px;
+  min-height: 44px;
 }
