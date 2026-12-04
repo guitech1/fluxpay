@@ -27,21 +27,25 @@ export default async function CarteiraLayout({
   const { supabase, organization } = await requireDashboardContext();
 
   let walletKycState: WalletKycState = "approved";
+  let theme: "dark" | "light" = "dark";
+
   const { data: walletRow, error: walletLookupError } = await supabase
     .from("fluxpay_cards")
-    .select("status, kyc_status, kyc_submitted_at")
+    .select("status, kyc_status, kyc_submitted_at, theme_preference")
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (!walletLookupError) {
+  if (!walletLookupError && walletRow) {
     walletKycState = resolveWalletKycState(walletRow);
+    if (walletRow.theme_preference === "light") theme = "light";
   }
 
   return (
     <div
       className="fxb fxb-isolated"
+      data-theme={theme}
       style={{
         minHeight: "100dvh",
         borderRadius: 0,
@@ -55,7 +59,9 @@ export default async function CarteiraLayout({
         className="fxb-inner"
         style={{ maxWidth: 1100, margin: "0 auto", width: "100%", overflowX: "hidden" }}
       >
-        <CarteiraShell walletKycState={walletKycState}>{children}</CarteiraShell>
+        <CarteiraShell walletKycState={walletKycState} theme={theme}>
+          {children}
+        </CarteiraShell>
       </div>
     </div>
   );
