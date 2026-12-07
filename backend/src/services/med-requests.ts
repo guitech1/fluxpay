@@ -44,9 +44,10 @@ export async function createMedRequest(params: {
   const phone = assertPhone(params.phone);
   const email = assertEmail(params.email);
 
+  // Só colunas estáveis — evita falha se net/fee tiverem nome diferente no schema antigo.
   const { data: wd, error: wdErr } = await supabaseAdmin
     .from("withdrawal_requests")
-    .select("id, organization_id, environment, status, amount, net, pix_key, created_at")
+    .select("id, organization_id, environment, status, amount, pix_key, created_at")
     .eq("id", params.withdrawalId)
     .eq("organization_id", params.organizationId)
     .eq("environment", params.environment)
@@ -69,41 +70,53 @@ export async function createMedRequest(params: {
     );
   }
 
+  const payload = {
+    organization_id: params.organizationId,
+    environment: String(params.environment || "live"),
+    withdrawal_id: params.withdrawalId,
+    reason: params.reason,
+    phone,
+    email,
+    status: "open" as const,
+    requested_by: params.requestedBy,
+  };
+
   const { data, error } = await supabaseAdmin
     .from("med_requests")
-    .insert({
-      organization_id: params.organizationId,
-      environment: params.environment,
-      withdrawal_id: params.withdrawalId,
-      reason: params.reason,
-      phone,
-      email,
-      status: "open",
-      requested_by: params.requestedBy,
-    })
-    .select("*")
+    .insert(payload)
+    .select("id, organization_id, environment, withdrawal_id, reason, phone, email, status, created_at")
     .single();
 
   if (error || !data) {
-    const code = (error as { code?: string } | null)?.code;
+    const code = (error as { code?: string; hint?: string } | null)?.code;
     const msg = error?.message || "";
-    console.error("[med] insert:", { code, message: msg, details: (error as { details?: string })?.details });
+    const hint = (error as { hint?: string } | null)?.hint || "";
+    console.error("[med] insert failed:", { code, message: msg, hint, payload: { ...payload, phone: "***" } });
 
-    // Tabela ainda não criada no Supabase (migration 037)
-    if (code === "42P01" || /med_requests/i.test(msg) && /does not exist/i.test(msg)) {
+    // Tabela inexistente ou schema cache do PostgREST desatualizado
+    if (
+      code === "42P01" ||
+      code === "PGRST205" ||
+      (/med_requests/i.test(msg) && /does not exist|not find the table|schema cache/i.test(msg))
+    ) {
       throw new AppError(
         503,
         "api_error",
-        "Serviço MED ainda não está disponível no banco. Peça ao admin para aplicar a migration 037 (med_requests)."
+        "Tabela MED não visível na API. No Supabase rode: NOTIFY pgrst, 'reload schema'; e tente de novo."
       );
     }
-    // FK / referência inválida
     if (code === "23503") {
       throw new AppError(400, "invalid_request", "Transação ou organização inválida para esta solicitação.");
     }
-    // Check constraint (reason/status)
     if (code === "23514") {
       throw new AppError(400, "validation_error", "Dados da solicitação MED inválidos.");
+    }
+    if (code === "42501" || /permission|rls|policy/i.test(msg)) {
+      throw new AppError(
+        503,
+        "api_error",
+        "Sem permissão para gravar MED. Confirme grants da tabela med_requests para service_role."
+      );
     }
 
     throw new AppError(500, "api_error", "Não foi possível registrar a solicitação MED.");
