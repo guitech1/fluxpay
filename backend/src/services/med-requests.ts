@@ -53,6 +53,11 @@ export async function createMedRequest(params: {
     .maybeSingle();
 
   if (wdErr || !wd) {
+    console.error("[med] withdrawal lookup:", wdErr?.message, {
+      withdrawalId: params.withdrawalId,
+      organizationId: params.organizationId,
+      environment: params.environment,
+    });
     throw new AppError(404, "not_found", "Transação não encontrada.");
   }
 
@@ -80,7 +85,27 @@ export async function createMedRequest(params: {
     .single();
 
   if (error || !data) {
-    console.error("[med] insert:", error?.message);
+    const code = (error as { code?: string } | null)?.code;
+    const msg = error?.message || "";
+    console.error("[med] insert:", { code, message: msg, details: (error as { details?: string })?.details });
+
+    // Tabela ainda não criada no Supabase (migration 037)
+    if (code === "42P01" || /med_requests/i.test(msg) && /does not exist/i.test(msg)) {
+      throw new AppError(
+        503,
+        "api_error",
+        "Serviço MED ainda não está disponível no banco. Peça ao admin para aplicar a migration 037 (med_requests)."
+      );
+    }
+    // FK / referência inválida
+    if (code === "23503") {
+      throw new AppError(400, "invalid_request", "Transação ou organização inválida para esta solicitação.");
+    }
+    // Check constraint (reason/status)
+    if (code === "23514") {
+      throw new AppError(400, "validation_error", "Dados da solicitação MED inválidos.");
+    }
+
     throw new AppError(500, "api_error", "Não foi possível registrar a solicitação MED.");
   }
 
