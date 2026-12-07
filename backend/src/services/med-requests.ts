@@ -44,7 +44,49 @@ export async function createMedRequest(params: {
   const phone = assertPhone(params.phone);
   const email = assertEmail(params.email);
 
-  // Só colunas estáveis — evita falha se net/fee tiverem nome diferente no schema antigo.
+  // 1) Preferência: RPC SECURITY DEFINER (não depende do cache da tabela no PostgREST)
+  const { data: rpcData, error: rpcError } = await supabaseAdmin.rpc("fluxpay_create_med_request", {
+    p_organization_id: params.organizationId,
+    p_environment: String(params.environment || "live"),
+    p_withdrawal_id: params.withdrawalId,
+    p_reason: params.reason,
+    p_phone: phone,
+    p_email: email,
+    p_requested_by: params.requestedBy,
+  });
+
+  if (!rpcError && rpcData) {
+    return rpcData;
+  }
+
+  if (rpcError) {
+    const msg = rpcError.message || "";
+    console.error("[med] rpc failed:", { message: msg, code: (rpcError as { code?: string }).code });
+
+    if (/transacao nao encontrada/i.test(msg)) {
+      throw new AppError(404, "not_found", "Transação não encontrada.");
+    }
+    if (/status nao permite/i.test(msg)) {
+      throw new AppError(400, "invalid_request", msg);
+    }
+    if (/motivo invalido|telefone invalido|email invalido/i.test(msg)) {
+      throw new AppError(400, "validation_error", "Dados da solicitação MED inválidos.");
+    }
+    // Se a função ainda não existe, cai no insert direto abaixo
+    const missingFn =
+      (rpcError as { code?: string }).code === "PGRST202" ||
+      /function .*fluxpay_create_med_request|could not find the function/i.test(msg);
+    if (!missingFn) {
+      // função existe mas falhou por outro motivo
+      throw new AppError(
+        500,
+        "api_error",
+        "Não foi possível registrar a solicitação MED. Confira se a function fluxpay_create_med_request existe no Supabase."
+      );
+    }
+  }
+
+  // 2) Fallback: insert direto na tabela
   const { data: wd, error: wdErr } = await supabaseAdmin
     .from("withdrawal_requests")
     .select("id, organization_id, environment, status, amount, pix_key, created_at")
@@ -54,11 +96,7 @@ export async function createMedRequest(params: {
     .maybeSingle();
 
   if (wdErr || !wd) {
-    console.error("[med] withdrawal lookup:", wdErr?.message, {
-      withdrawalId: params.withdrawalId,
-      organizationId: params.organizationId,
-      environment: params.environment,
-    });
+    console.error("[med] withdrawal lookup:", wdErr?.message);
     throw new AppError(404, "not_found", "Transação não encontrada.");
   }
 
@@ -81,48 +119,18 @@ export async function createMedRequest(params: {
     requested_by: params.requestedBy,
   };
 
-  const { data, error } = await supabaseAdmin
-    .from("med_requests")
-    .insert(payload)
-    .select("id, organization_id, environment, withdrawal_id, reason, phone, email, status, created_at")
-    .single();
+  const { data, error } = await supabaseAdmin.from("med_requests").insert(payload).select("id").maybeSingle();
 
   if (error || !data) {
-    const code = (error as { code?: string; hint?: string } | null)?.code;
-    const msg = error?.message || "";
-    const hint = (error as { hint?: string } | null)?.hint || "";
-    console.error("[med] insert failed:", { code, message: msg, hint, payload: { ...payload, phone: "***" } });
-
-    // Tabela inexistente ou schema cache do PostgREST desatualizado
-    if (
-      code === "42P01" ||
-      code === "PGRST205" ||
-      (/med_requests/i.test(msg) && /does not exist|not find the table|schema cache/i.test(msg))
-    ) {
-      throw new AppError(
-        503,
-        "api_error",
-        "Tabela MED não visível na API. No Supabase rode: NOTIFY pgrst, 'reload schema'; e tente de novo."
-      );
-    }
-    if (code === "23503") {
-      throw new AppError(400, "invalid_request", "Transação ou organização inválida para esta solicitação.");
-    }
-    if (code === "23514") {
-      throw new AppError(400, "validation_error", "Dados da solicitação MED inválidos.");
-    }
-    if (code === "42501" || /permission|rls|policy/i.test(msg)) {
-      throw new AppError(
-        503,
-        "api_error",
-        "Sem permissão para gravar MED. Confirme grants da tabela med_requests para service_role."
-      );
-    }
-
-    throw new AppError(500, "api_error", "Não foi possível registrar a solicitação MED.");
+    console.error("[med] insert fallback failed:", error?.message, (error as { code?: string })?.code);
+    throw new AppError(
+      500,
+      "api_error",
+      "Não foi possível registrar a solicitação MED. Rode no Supabase o SQL da migration 039 (function fluxpay_create_med_request)."
+    );
   }
 
-  return data;
+  return { ...payload, id: data.id, created_at: new Date().toISOString() };
 }
 
 export async function listMedRequestsForOrg(params: {
