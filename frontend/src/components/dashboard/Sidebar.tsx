@@ -15,6 +15,8 @@ import {
   Banknote,
   Link2,
   Trophy,
+  RefreshCcw,
+  AlertTriangle,
 } from "lucide-react";
 import { FluxMark } from "@/components/brand/FluxLogo";
 import type { Environment } from "@/lib/types";
@@ -37,6 +39,13 @@ const SIDEBAR_NAV: NavSection[] = [
       { href: "/dashboard/wallet", label: "Extrato e saques", icon: Wallet },
       { href: "/dashboard/fluxpay-card", label: "FluxPay Card", icon: Banknote },
       { href: "/dashboard/customers", label: "Clientes", icon: Users },
+    ],
+  },
+  {
+    label: "Gestão",
+    items: [
+      { href: "/dashboard/refunds", label: "Reembolsos", icon: RefreshCcw },
+      { href: "/dashboard/disputes", label: "Disputas", icon: AlertTriangle },
     ],
   },
   {
