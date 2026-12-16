@@ -13,6 +13,7 @@ import customersRouter from "./routes/customers.js";
 import checkoutRouter from "./routes/checkout.js";
 import balanceRouter from "./routes/balance.js";
 import webhooksRouter from "./routes/webhooks.js";
+import webhooksPixgateRouter from "./routes/webhooks-pixgate.js";
 import dashboardRouter from "./routes/dashboard.js";
 import adminRouter from "./routes/admin.js";
 import rankingPublicRouter from "./routes/ranking-public.js";
@@ -137,6 +138,7 @@ app.use("/v1/customers", customersRouter);
 app.use("/v1/checkout", checkoutRouter);
 app.use("/v1/balance", balanceRouter);
 app.use("/v1/webhooks", webhooksRouter);
+app.use("/v1/webhooks/pixgate", webhooksPixgateRouter);
 
 app.use("/v1", rankingPublicRouter);
 app.use("/v1", profilePublicRouter);
