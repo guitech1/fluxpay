@@ -64,7 +64,7 @@ export default function CobrarBoletoPage() {
     <div className="p-6 max-w-lg space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Cobrar via boleto</h1>
-        <p className="text-sm text-flux-muted mt-1">Processado pela PixGate.</p>
+        <p className="text-sm text-flux-muted mt-1">Gere um boleto para o pagador.</p>
       </div>
       <form onSubmit={submit} className="card space-y-3">
         <div>

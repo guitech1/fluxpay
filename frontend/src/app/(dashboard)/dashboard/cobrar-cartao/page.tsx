@@ -70,7 +70,7 @@ export default function CobrarCartaoPage() {
       <div>
         <h1 className="text-xl font-semibold">Cobrar via cartão</h1>
         <p className="text-sm text-flux-muted mt-1">
-          Processado pela PixGate (token Pague-X). Não envie o número do cartão — só o token.
+          Informe o token do cartão gerado no checkout. Não envie o número do cartão.
         </p>
       </div>
       <form onSubmit={submit} className="card space-y-3">
@@ -87,8 +87,8 @@ export default function CobrarCartaoPage() {
           <input className="input" value={cpf} onChange={(e) => setCpf(e.target.value)} required />
         </div>
         <div>
-          <label className="label">Token do cartão (Pague-X)</label>
-          <input className="input font-mono text-xs" value={token} onChange={(e) => setToken(e.target.value)} required placeholder="token do createToken()" />
+          <label className="label">Token do cartão</label>
+          <input className="input font-mono text-xs" value={token} onChange={(e) => setToken(e.target.value)} required placeholder="token do cartão" />
         </div>
         <div>
           <label className="label">Parcelas</label>

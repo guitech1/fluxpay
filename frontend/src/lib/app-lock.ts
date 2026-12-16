@@ -1,32 +1,19 @@
 /**
- * Bloqueio do app (estilo banco) para PWA / site instalado no celular.
- * É uma trava de tela no dispositivo; a sessão Supabase continua até logout.
+ * Bloqueio do app — obrigatório para todos.
+ * Trava de tela no dispositivo; a sessão Supabase continua até logout.
  */
 
 const UNLOCK_KEY = "fluxpay_app_unlocked";
-const ENABLED_KEY = "fluxpay_app_lock_enabled";
 const CRED_KEY = "fluxpay_webauthn_cred";
 const USER_KEY = "fluxpay_webauthn_user";
 
-export function isStandalonePwa(): boolean {
-  if (typeof window === "undefined") return false;
-  const mq = window.matchMedia("(display-mode: standalone)").matches;
-  const ios = Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
-  return mq || ios;
-}
-
+/** Sempre ativo — não há opção de desligar. */
 export function isAppLockEnabled(): boolean {
-  if (typeof window === "undefined") return false;
-  const stored = localStorage.getItem(ENABLED_KEY);
-  if (stored === "0") return false;
-  if (stored === "1") return true;
-  // padrão: ligado quando instalado como app
-  return isStandalonePwa();
+  return true;
 }
 
-export function setAppLockEnabled(on: boolean): void {
-  localStorage.setItem(ENABLED_KEY, on ? "1" : "0");
-  if (!on) sessionStorage.removeItem(UNLOCK_KEY);
+export function setAppLockEnabled(_on: boolean): void {
+  // intencionalmente vazio: bloqueio não pode ser desativado
 }
 
 export function isAppUnlocked(): boolean {
@@ -105,7 +92,6 @@ export async function registerBiometric(userId: string, email: string): Promise<
 
   localStorage.setItem(CRED_KEY, b64url(cred.rawId));
   localStorage.setItem(USER_KEY, userId);
-  setAppLockEnabled(true);
 }
 
 /** Pede digital/Face ID para desbloquear. */

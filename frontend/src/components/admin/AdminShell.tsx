@@ -19,6 +19,7 @@ import {
   Trophy,
   Radio,
   ShieldAlert,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FluxMark } from "@/components/brand/FluxLogo";
@@ -33,6 +34,7 @@ const NAV = [
   { href: "/admin/withdrawals", label: "Saques", icon: Banknote },
   { href: "/admin/med", label: "MED", icon: ShieldAlert },
   { href: "/admin/fluxpay-card", label: "FluxPay Card", icon: CreditCard },
+  { href: "/admin/notifications", label: "Notificações", icon: Bell },
   { href: "/admin/acquirers", label: "Adquirentes", icon: Network },
   { href: "/admin/ranking", label: "Ranking", icon: Trophy },
   { href: "/admin/support", label: "Suporte", icon: Headphones },

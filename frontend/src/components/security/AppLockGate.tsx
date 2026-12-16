@@ -6,20 +6,18 @@ import { createClient } from "@/lib/supabase/client";
 import {
   biometricsSupported,
   hasBiometricCredential,
-  isAppLockEnabled,
   isAppUnlocked,
   markAppLocked,
   markAppUnlocked,
   registerBiometric,
-  setAppLockEnabled,
   verifyBiometric,
 } from "@/lib/app-lock";
 
 type Mode = "choose" | "password" | "setup";
 
 /**
- * Tela de bloqueio estilo banco: digital ou senha da conta.
- * Envolve o painel quando o bloqueio está ativo e a sessão ainda não desbloqueou.
+ * Bloqueio obrigatório: digital ou senha da conta.
+ * Não há opção de desativar neste aparelho.
  */
 export function AppLockGate({
   children,
@@ -39,24 +37,22 @@ export function AppLockGate({
   const [hasCred, setHasCred] = useState(false);
 
   const refresh = useCallback(() => {
-    const enabled = isAppLockEnabled();
     const unlocked = isAppUnlocked();
     setBioOk(biometricsSupported());
     setHasCred(hasBiometricCredential());
-    setLocked(enabled && !unlocked);
+    setLocked(!unlocked);
     setReady(true);
   }, []);
 
   useEffect(() => {
     refresh();
-    // Bloqueia de novo ao voltar pro app depois de um tempo em background
     let hiddenAt = 0;
     const onVis = () => {
       if (document.visibilityState === "hidden") {
         hiddenAt = Date.now();
         return;
       }
-      if (hiddenAt && Date.now() - hiddenAt > 60_000 && isAppLockEnabled()) {
+      if (hiddenAt && Date.now() - hiddenAt > 60_000) {
         markAppLocked();
         setLocked(true);
         setMode("choose");
@@ -184,12 +180,10 @@ export function AppLockGate({
         {mode === "choose" && (
           <>
             <h1 className="text-2xl font-semibold text-center leading-tight mb-2">
-              {hasCred || bioOk
-                ? "Entre no app com a sua digital"
-                : "Desbloqueie para continuar"}
+              SEGURANÇA FLUXPAY
             </h1>
             <p className="text-sm text-slate-500 text-center mb-8 max-w-xs">
-              Proteção estilo banco para quem usa a FluxPay instalada no celular.
+              Entre com a digital ou com a senha da conta.
             </p>
 
             {(hasCred || bioOk) && (
@@ -303,19 +297,6 @@ export function AppLockGate({
         >
           Encerrar sessão
         </button>
-        {isAppLockEnabled() && (
-          <button
-            type="button"
-            className="block mx-auto mt-4 text-xs text-slate-400"
-            onClick={() => {
-              setAppLockEnabled(false);
-              markAppUnlocked();
-              setLocked(false);
-            }}
-          >
-            Desativar bloqueio neste aparelho
-          </button>
-        )}
       </div>
     </div>
   );
