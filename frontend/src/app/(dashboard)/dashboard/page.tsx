@@ -3,18 +3,9 @@ import { Wallet, Clock, CheckCircle, XCircle, CreditCard, Plus } from "lucide-re
 import { requireDashboardContext, canWrite } from "@/lib/dashboard-server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { OverviewCharts, type DailyPoint } from "@/components/dashboard/OverviewCharts";
-import { PageHeader, StatusBadge, Table, Mono, EmptyState } from "@/components/dashboard/ui";
+import { StatusBadge, Table, Mono, EmptyState } from "@/components/dashboard/ui";
 import type { Payment } from "@/lib/types";
 
-/**
- * Visao geral. Le direto do Supabase pelo Server Component — a RLS ja filtra
- * por organizacao; o unico filtro explicito e o ambiente selecionado.
- *
- * O saldo vem do RPC get_organization_balance (SECURITY INVOKER, respeita RLS),
- * que agrega balance_transactions no banco em vez de trazer linha a linha.
- */
-
-// Sempre dinamico: o painel depende de cookies (sessao, empresa, ambiente).
 export const dynamic = "force-dynamic";
 
 function startOfDayUTC(daysAgo: number): Date {
@@ -24,18 +15,32 @@ function startOfDayUTC(daysAgo: number): Date {
   return d;
 }
 
+function timeGreeting(): string {
+  const hourStr = new Date().toLocaleString("en-US", {
+    timeZone: "America/Sao_Paulo",
+    hour: "numeric",
+    hour12: false,
+  });
+  const h = Number(hourStr);
+  if (h >= 5 && h < 12) return "Bom dia";
+  if (h >= 12 && h < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
 function MetricCard({
   label,
   value,
   hint,
   icon: Icon,
   tone = "default",
+  valueClassName,
 }: {
   label: string;
   value: string;
   hint?: string;
   icon: React.ElementType;
   tone?: "default" | "success" | "warning" | "danger";
+  valueClassName?: string;
 }) {
   const tones = {
     default: "text-flux-muted",
@@ -44,13 +49,15 @@ function MetricCard({
     danger: "text-red-400",
   };
   return (
-    <div className="card">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-sm text-flux-muted">{label}</span>
-        <Icon className={`w-4 h-4 ${tones[tone]}`} />
+    <div className="card p-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs sm:text-sm text-flux-muted">{label}</span>
+        <Icon className={`w-3.5 h-3.5 ${tones[tone]}`} />
       </div>
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      {hint && <div className="text-xs text-flux-muted mt-1">{hint}</div>}
+      <div className={`text-xl sm:text-2xl font-semibold tracking-tight ${valueClassName || ""}`}>
+        {value}
+      </div>
+      {hint && <div className="text-[11px] sm:text-xs text-flux-muted mt-1">{hint}</div>}
     </div>
   );
 }
@@ -58,6 +65,7 @@ function MetricCard({
 export default async function OverviewPage() {
   const { supabase, organization, environment, role } = await requireDashboardContext();
   const write = canWrite(role);
+  const greet = timeGreeting();
 
   const since = startOfDayUTC(13).toISOString();
 
@@ -90,7 +98,6 @@ export default async function OverviewPage() {
   const approvedTotal = approved.reduce((sum, p) => sum + p.amount, 0);
   const approvalRate = rows.length ? Math.round((approved.length / rows.length) * 100) : 0;
 
-  // Serie diaria dos ultimos 14 dias, incluindo dias sem movimento.
   const series: DailyPoint[] = Array.from({ length: 14 }, (_, i) => {
     const day = startOfDayUTC(13 - i);
     const key = day.toISOString().slice(0, 10);
@@ -104,41 +111,64 @@ export default async function OverviewPage() {
 
   const balanceRows = (balance || []) as { currency: string; available: number; pending: number }[];
   const primary = balanceRows[0];
+  const available = primary?.available ?? 0;
+  const blocked = primary?.pending ?? 0;
+  const currency = primary?.currency || "BRL";
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Visão geral"
-        description={`${organization.name} · ambiente ${environment === "live" ? "de produção" : "de testes"}`}
-        action={
-          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
+            {greet}, {organization.name}
+          </h1>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
+          <Link
+            href="/dashboard/carteira"
+            className="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs inline-flex items-center justify-center gap-1.5"
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            Carteira
+          </Link>
+          {write ? (
             <Link
-              href="/dashboard/carteira"
-              className="btn-secondary inline-flex items-center justify-center gap-2"
+              href="/dashboard/payments/new"
+              className="btn-primary !min-h-0 !py-1.5 !px-3 text-xs inline-flex items-center justify-center gap-1.5"
             >
-              <Wallet className="w-4 h-4" />
-              Carteira digital
+              <Plus className="w-3.5 h-3.5" />
+              Cobrança
             </Link>
-            {write ? (
-              <Link
-                href="/dashboard/payments/new"
-                className="btn-primary inline-flex items-center justify-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                Criar cobrança
-              </Link>
-            ) : null}
-          </div>
-        }
-      />
+          ) : null}
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          label="Saldo disponível"
-          value={primary ? formatCurrency(primary.available, primary.currency) : formatCurrency(0)}
-          hint={primary ? `${formatCurrency(primary.pending, primary.currency)} a liberar` : undefined}
-          icon={Wallet}
-        />
+      {/* Saldo: disponível | bloqueado */}
+      <div className="card p-0 overflow-hidden">
+        <div className="grid grid-cols-2 divide-x divide-flux-border">
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs sm:text-sm text-flux-muted">Saldo disponível</span>
+              <Wallet className="w-3.5 h-3.5 text-flux-muted" />
+            </div>
+            <div className="text-xl sm:text-2xl font-semibold tracking-tight">
+              {formatCurrency(available, currency)}
+            </div>
+          </div>
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs sm:text-sm text-flux-muted">Saldo bloqueado</span>
+              <Clock className="w-3.5 h-3.5 text-red-400" />
+            </div>
+            <div className="text-xl sm:text-2xl font-semibold tracking-tight text-red-400">
+              {formatCurrency(blocked, currency)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Métricas em 2 colunas */}
+      <div className="grid grid-cols-2 gap-3">
         <MetricCard
           label="Aprovado (14 dias)"
           value={formatCurrency(approvedTotal)}
@@ -149,25 +179,31 @@ export default async function OverviewPage() {
         <MetricCard
           label="Pendentes"
           value={String(pending.length)}
-          hint="PIX aguardando pagamento"
+          hint="PIX aguardando"
           icon={Clock}
           tone="warning"
         />
         <MetricCard
           label="Taxa de aprovação"
           value={`${approvalRate}%`}
-          hint={failed.length ? `${failed.length} falhas/expirados` : "Sem recusas recentes"}
+          hint={failed.length ? `${failed.length} falhas/expirados` : "Sem recusas"}
           icon={failed.length ? XCircle : CreditCard}
           tone={failed.length ? "danger" : "default"}
+        />
+        <MetricCard
+          label="Movimentação"
+          value={String(rows.length)}
+          hint="últimos 14 dias"
+          icon={CreditCard}
         />
       </div>
 
       <OverviewCharts data={series} />
 
       <div className="card overflow-hidden p-0">
-        <div className="px-6 py-4 border-b border-flux-border flex items-center justify-between">
-          <h2 className="font-medium">Últimas transações</h2>
-          <Link href="/dashboard/payments" className="text-sm text-flux-red hover:underline">
+        <div className="px-4 sm:px-6 py-3 border-b border-flux-border flex items-center justify-between">
+          <h2 className="font-medium text-sm sm:text-base">Últimas transações</h2>
+          <Link href="/dashboard/payments" className="text-xs sm:text-sm text-flux-red hover:underline">
             Ver todas
           </Link>
         </div>

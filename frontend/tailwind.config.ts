@@ -28,6 +28,15 @@ const config: Config = {
       boxShadow: {
         glow: "0 0 24px rgba(252, 0, 25, 0.18)",
       },
+      keyframes: {
+        "flux-line": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(400%)" },
+        },
+      },
+      animation: {
+        "flux-line": "flux-line 2.4s ease-in-out infinite",
+      },
     },
   },
   plugins: [],

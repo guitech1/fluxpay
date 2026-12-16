@@ -47,41 +47,62 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-flux-border bg-flux-dark"
+      className="lg:hidden fixed bottom-3 inset-x-3 z-40"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="Navegação principal"
     >
-      <ul className="grid grid-cols-6 h-16">
-        {ITEMS.map((item) => {
-          const active = isActive(pathname || "", item.href);
-          const Icon = item.icon;
-          return (
-            <li key={item.href} className="relative">
-              <button
-                type="button"
-                onClick={() => go(item.href)}
-                disabled={pending}
-                className={cn(
-                  "w-full h-full flex flex-col items-center justify-center gap-0.5 text-[0.65rem]",
-                  item.center && "-mt-3",
-                  active ? "text-white" : "text-flux-muted"
-                )}
-              >
-                {item.center ? (
-                  <span className="w-11 h-11 rounded-full bg-flux-red flex items-center justify-center shadow-lg shadow-red-900/40">
-                    <Icon className="w-6 h-6 text-white" />
-                  </span>
-                ) : (
-                  <>
-                    <Icon className="w-5 h-5" />
-                    <span className="truncate max-w-full px-0.5">{item.label}</span>
-                  </>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div
+        className={cn(
+          "rounded-full border border-white/15",
+          "bg-white/10 backdrop-blur-xl",
+          "shadow-[0_8px_32px_rgba(0,0,0,0.45)]",
+          "px-1.5 py-1"
+        )}
+      >
+        <ul className="grid grid-cols-6 h-14 items-center">
+          {ITEMS.map((item) => {
+            const active = isActive(pathname || "", item.href);
+            const Icon = item.icon;
+            return (
+              <li key={item.href} className="relative flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => go(item.href)}
+                  disabled={pending}
+                  className={cn(
+                    "w-full h-full flex flex-col items-center justify-center gap-0.5 text-[0.6rem]",
+                    active ? "text-white" : "text-white/55"
+                  )}
+                >
+                  {item.center ? (
+                    <span
+                      className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center",
+                        "bg-white/20 border border-white/25 backdrop-blur-md",
+                        "shadow-inner"
+                      )}
+                    >
+                      <Icon className="w-5 h-5 text-white" />
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        className={cn(
+                          "flex items-center justify-center rounded-full transition-colors",
+                          active && "bg-white/15 px-2.5 py-1"
+                        )}
+                      >
+                        <Icon className="w-[18px] h-[18px]" />
+                      </span>
+                      <span className="truncate max-w-full px-0.5">{item.label}</span>
+                    </>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }
