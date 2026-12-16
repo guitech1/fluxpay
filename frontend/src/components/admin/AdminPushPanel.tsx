@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, Bell } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
+
+type AdminUser = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  status?: string;
+};
 
 /**
  * Envio de notificação push pelo ADM:
  * — todos os usuários com app/navegador inscrito
- * — ou um user_id específico
+ * — ou um usuário selecionado na lista
  */
 export function AdminPushPanel({ canAct }: { canAct: boolean }) {
   const [title, setTitle] = useState("");
@@ -18,6 +25,40 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+
+  useEffect(() => {
+    if (scope !== "user") return;
+    let cancelled = false;
+    setUsersLoading(true);
+    adminFetch<{ users: AdminUser[] }>("/users?limit=200")
+      .then((data) => {
+        if (cancelled) return;
+        setUsers(Array.isArray(data?.users) ? data.users : []);
+      })
+      .catch(() => {
+        if (!cancelled) setUsers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setUsersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => {
+      const name = (u.full_name || "").toLowerCase();
+      const email = (u.email || "").toLowerCase();
+      return name.includes(q) || email.includes(q);
+    });
+  }, [users, userSearch]);
+
   async function send() {
     if (!canAct) return;
     setError(null);
@@ -27,7 +68,7 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
       return;
     }
     if (scope === "user" && !userId.trim()) {
-      setError("Informe o ID do usuário (UUID).");
+      setError("Selecione um usuário na lista.");
       return;
     }
     setBusy(true);
@@ -63,7 +104,7 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
         <h2 className="font-medium">Notificações push</h2>
       </div>
       <p className="text-sm text-flux-muted">
-        Envia para quem ativou notificações no app/navegador. Escolha todos ou um usuário específico.
+        Envia para quem ativou notificações no app/navegador. Escolha todos ou um usuário da lista.
       </p>
 
       <div className="flex gap-2">
@@ -88,14 +129,36 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
       </div>
 
       {scope === "user" && (
-        <div>
-          <label className="block text-sm font-medium mb-1.5">ID do usuário (UUID)</label>
+        <div className="space-y-2">
+          <label className="block text-sm font-medium">Selecionar usuário</label>
           <input
-            className="input font-mono text-xs"
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="uuid do usuário na lista abaixo"
+            className="input text-sm"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Buscar por nome ou e-mail"
           />
+          {usersLoading ? (
+            <div className="text-sm text-flux-muted inline-flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" /> Carregando usuários…
+            </div>
+          ) : (
+            <select
+              className="input text-sm"
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
+              size={Math.min(8, Math.max(4, filteredUsers.length || 4))}
+            >
+              <option value="">— escolha na lista —</option>
+              {filteredUsers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {(u.full_name || "Sem nome") + " · " + (u.email || u.id.slice(0, 8))}
+                </option>
+              ))}
+            </select>
+          )}
+          {!usersLoading && filteredUsers.length === 0 && (
+            <p className="text-xs text-flux-muted">Nenhum usuário encontrado.</p>
+          )}
         </div>
       )}
 
