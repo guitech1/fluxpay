@@ -4,11 +4,10 @@ import helmet from "helmet";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import { env } from "./config/env.js";
+import { getMongoStatus } from "./config/mongo.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
 import { apiLogger } from "./middleware/api-log.js";
 import { maintenanceGuard } from "./middleware/maintenance.js";
-import { getMongoStatus } from "./config/mongo.js";
-
 import paymentsRouter from "./routes/payments.js";
 import customersRouter from "./routes/customers.js";
 import checkoutRouter from "./routes/checkout.js";
@@ -16,28 +15,29 @@ import balanceRouter from "./routes/balance.js";
 import webhooksRouter from "./routes/webhooks.js";
 import dashboardRouter from "./routes/dashboard.js";
 import adminRouter from "./routes/admin.js";
+import rankingPublicRouter from "./routes/ranking-public.js";
+import rankingAdminRouter from "./routes/ranking-admin.js";
+import profilePublicRouter from "./routes/profile-public.js";
+import profileDashboardRouter from "./routes/profile-dashboard.js";
+import scoreDashboardRouter from "./routes/score-dashboard.js";
+import paymentLinksDashboardRouter from "./routes/payment-links-dashboard.js";
 import withdrawalsDashboardRouter from "./routes/withdrawals-dashboard.js";
 import withdrawalsAdminRouter from "./routes/withdrawals-admin.js";
-import adminBalanceReleaseRouter from "./routes/admin-balance-release.js";
 import kycDashboardRouter from "./routes/kyc-dashboard.js";
-import adminKycRouter from "./routes/admin-kyc.js";
 import supportDashboardRouter from "./routes/support-dashboard.js";
 import supportAdminRouter from "./routes/support-admin.js";
 import fluxpayCardDashboardRouter from "./routes/fluxpay-card-dashboard.js";
 import fluxpayCardAdminRouter from "./routes/fluxpay-card-admin.js";
-import paymentLinksDashboardRouter from "./routes/payment-links-dashboard.js";
-import scoreDashboardRouter from "./routes/score-dashboard.js";
-import rankingPublicRouter from "./routes/ranking-public.js";
-import rankingAdminRouter from "./routes/ranking-admin.js";
-import profileDashboardRouter from "./routes/profile-dashboard.js";
-import profilePublicRouter from "./routes/profile-public.js";
-import pushDashboardRouter from "./routes/push-dashboard.js";
 import digitalAccountDashboardRouter from "./routes/digital-account-dashboard.js";
+import pushDashboardRouter from "./routes/push-dashboard.js";
+import adminBalanceReleaseRouter from "./routes/admin-balance-release.js";
+import adminKycRouter from "./routes/admin-kyc.js";
 import nexusCardDashboardRouter from "./routes/nexus-card-dashboard.js";
 import adminWithdrawalApprovalRouter from "./routes/admin-withdrawal-approval.js";
 import cpfLookupDashboardRouter from "./routes/cpf-lookup-dashboard.js";
 import smokeSubaccountsDashboardRouter from "./routes/smoke-subaccounts-dashboard.js";
 import adminMedRouter from "./routes/admin-med.js";
+import pixgateProductsDashboardRouter from "./routes/pixgate-products-dashboard.js";
 
 const app = express();
 
@@ -82,7 +82,8 @@ const limiter = rateLimit({
   skip: (req) =>
     req.path === "/health" ||
     req.path.startsWith("/v1/webhooks/nexuspag") ||
-    req.path.startsWith("/v1/webhooks/provider"),
+    req.path.startsWith("/v1/webhooks/provider") ||
+    req.path.startsWith("/v1/webhooks/pixgate"),
   keyGenerator: (req) => {
     const netlifyIp = req.headers["x-nf-client-connection-ip"];
     if (typeof netlifyIp === "string" && netlifyIp) return netlifyIp;
@@ -119,22 +120,11 @@ function mongoStoreLabel(mongo: ReturnType<typeof getMongoStatus>): string {
 
 app.get("/health", (_req, res) => {
   const mongo = getMongoStatus();
-  const label = mongoStoreLabel(mongo);
   res.json({
     status: "ok",
     service: "fluxpay-api",
-    version: "0.6.4-med",
-    stores: {
-      financial: "supabase",
-      ranking_participants: label,
-      org_scores: label === "supabase_fallback" ? "none" : label,
-      public_profiles: label,
-      mongo: {
-        configured: mongo.configured,
-        ready: mongo.ready,
-        database: mongo.configured ? mongo.database : null,
-      },
-    },
+    time: new Date().toISOString(),
+    mongo: mongoStoreLabel(mongo),
   });
 });
 
@@ -156,6 +146,7 @@ app.use("/dashboard-api/withdrawals", withdrawalsDashboardRouter);
 app.use("/dashboard-api/kyc", kycDashboardRouter);
 app.use("/dashboard-api/support", supportDashboardRouter);
 app.use("/dashboard-api/fluxpay-card", fluxpayCardDashboardRouter);
+app.use("/dashboard-api/pixgate-products", pixgateProductsDashboardRouter);
 app.use("/dashboard-api/digital-account", digitalAccountDashboardRouter);
 app.use("/dashboard-api/nexus-card", nexusCardDashboardRouter);
 app.use("/dashboard-api/cpf", cpfLookupDashboardRouter);
@@ -163,7 +154,7 @@ app.use("/dashboard-api", paymentLinksDashboardRouter);
 app.use("/dashboard-api", scoreDashboardRouter);
 app.use("/dashboard-api", profileDashboardRouter);
 app.use("/dashboard-api/push", pushDashboardRouter);
-/** Subcontas exclusivas SmokePay */
+
 app.use("/dashboard-api", smokeSubaccountsDashboardRouter);
 
 app.use("/admin-api", adminRouter);
