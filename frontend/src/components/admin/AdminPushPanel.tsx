@@ -27,19 +27,27 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
 
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState("");
 
   useEffect(() => {
     if (scope !== "user") return;
     let cancelled = false;
     setUsersLoading(true);
-    adminFetch<{ users: AdminUser[] }>("/users?limit=200")
-      .then((data) => {
+    setUsersError(null);
+    adminFetch<{ data: { users: AdminUser[] } }>("/users")
+      .then((json) => {
         if (cancelled) return;
-        setUsers(Array.isArray(data?.users) ? data.users : []);
+        const list =
+          (json as any)?.data?.users ??
+          (json as any)?.users ??
+          [];
+        setUsers(Array.isArray(list) ? list : []);
       })
-      .catch(() => {
-        if (!cancelled) setUsers([]);
+      .catch((e) => {
+        if (cancelled) return;
+        setUsers([]);
+        setUsersError(e instanceof Error ? e.message : "Falha ao carregar usuários");
       })
       .finally(() => {
         if (!cancelled) setUsersLoading(false);
@@ -85,9 +93,10 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
           },
         }
       );
+      const payload = (data as any)?.data || data;
       setResult(
-        `Enviado para ${data.sent} dispositivo(s) · alvo ${data.targets} inscrição(ões) · escopo: ${
-          data.scope === "all" ? "todos" : "usuário"
+        `Enviado para ${payload.sent ?? 0} dispositivo(s) · alvo ${payload.targets ?? 0} inscrição(ões) · escopo: ${
+          payload.scope === "all" ? "todos" : "usuário"
         }`
       );
     } catch (e) {
@@ -146,7 +155,7 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
               className="input text-sm"
               value={userId}
               onChange={(e) => setUserId(e.target.value)}
-              size={Math.min(8, Math.max(4, filteredUsers.length || 4))}
+              size={Math.min(10, Math.max(5, filteredUsers.length || 5))}
             >
               <option value="">— escolha na lista —</option>
               {filteredUsers.map((u) => (
@@ -156,8 +165,12 @@ export function AdminPushPanel({ canAct }: { canAct: boolean }) {
               ))}
             </select>
           )}
-          {!usersLoading && filteredUsers.length === 0 && (
+          {usersError && <p className="text-xs text-red-300">{usersError}</p>}
+          {!usersLoading && !usersError && filteredUsers.length === 0 && (
             <p className="text-xs text-flux-muted">Nenhum usuário encontrado.</p>
+          )}
+          {!usersLoading && users.length > 0 && (
+            <p className="text-xs text-flux-muted">{users.length} usuário(s) carregado(s)</p>
           )}
         </div>
       )}
