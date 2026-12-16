@@ -77,11 +77,11 @@ router.get("/users", async (req, res, next) => {
 
     let query = supabaseAdmin
       .from("users")
-      .select("id, email, full_name, status, status_reason, status_changed_at, created_at")
+      .select("id, email, full_name, cpf, status, status_reason, status_changed_at, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
 
-    if (search) query = query.or(`email.ilike.%${search}%,full_name.ilike.%${search}%`);
+    if (search) query = query.or(`email.ilike.%${search}%,full_name.ilike.%${search}%,cpf.ilike.%${search}%`);
 
     const { data: users, error } = await query;
     if (error) throw error;
