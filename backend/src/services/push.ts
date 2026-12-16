@@ -249,8 +249,6 @@ export async function notifyOrganizationMembers(params: {
     data: { kind: params.kind, url: "/dashboard/payments" },
   };
 
-  // Parallel send: serverless freezes after response; sequential order often
-  // delivers only the first device (usually desktop) before freeze.
   const results = await Promise.all(subs.map((sub) => sendToSubscription(sub, payload)));
   const sent = results.filter((r) => r === "ok").length;
   return { sent, skipped: false };
@@ -324,4 +322,41 @@ export async function diagnoseUserPush(userId: string): Promise<{
     subscription_count: subs.length,
     endpoint_hosts: hosts,
   };
+}
+
+/** Envio manual do ADM: todos ou um user_id. */
+export async function broadcastPush(params: {
+  title: string;
+  body: string;
+  userId?: string;
+  url?: string;
+}): Promise<{ sent: number; targets: number }> {
+  let query = supabaseAdmin
+    .from("push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth");
+
+  if (params.userId) {
+    query = query.eq("user_id", params.userId);
+  }
+
+  const { data, error } = await query.limit(5000);
+  if (error) {
+    console.error("[push] broadcast list:", error.message);
+    throw new AppError(500, "api_error", "Falha ao listar dispositivos para notificação.");
+  }
+
+  const subs = (data || []) as SubRow[];
+  if (!subs.length) {
+    return { sent: 0, targets: 0 };
+  }
+
+  const payload = {
+    title: params.title,
+    body: params.body,
+    data: { kind: "admin_broadcast", url: params.url || "/dashboard" },
+  };
+
+  const results = await Promise.all(subs.map((sub) => sendToSubscription(sub, payload)));
+  const sent = results.filter((r) => r === "ok").length;
+  return { sent, targets: subs.length };
 }
