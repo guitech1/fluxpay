@@ -6,6 +6,7 @@ import { nexuspagProvider } from "./nexuspag.js";
 import { gothampayProvider } from "./gothampay.js";
 import { smokepayProvider } from "./smokepay.js";
 import { kavropayProvider } from "./kavropay.js";
+import { pixgateProvider } from "./pixgate.js";
 import { profanuspayProvider } from "./profanuspay.js";
 import type { AcquirerAdapter, AcquirerId, AcquirerConfig, ChargeAttemptResult, CreateChargeContext } from "./types.js";
 import { DEFAULT_PRIORITY, filterActiveAcquirers, parseActivePool, type RoutingRow } from "./routing.js";
@@ -19,6 +20,7 @@ const adapters: Record<string, AcquirerAdapter | PaymentProvider> = {
   gothampay: gothampayProvider,
   smokepay: smokepayProvider,
   kavropay: kavropayProvider,
+  pixgate: pixgateProvider,
 };
 
 let routingCache: { at: number; rows: RoutingRow[] } | null = null;
@@ -41,7 +43,8 @@ export function isLiveEnabled(): boolean {
       process.env.PROFANUSPAY_API_KEY ||
       process.env.GOTHAMPAY_API_KEY ||
       process.env.SMOKEPAY_API_KEY ||
-      process.env.KAVROPAY_API_KEY
+      process.env.KAVROPAY_API_KEY ||
+      process.env.PIXGATE_API_KEY
   );
 }
 
@@ -68,12 +71,6 @@ function isConfiguredId(id: string): boolean {
   return Boolean(asA(adapters[id])?.isConfigured());
 }
 
-/**
- * Self-heal: se a adquirente TEM chave no ambiente mas a linha do admin
- * está enabled=false (seed antigo do Profanus ou toggle esquecido),
- * força enabled=true UMA vez e invalida o cache.
- * Assim Profanus (e qualquer outra) volta pro pool sem precisar de SQL manual.
- */
 async function autoEnableConfiguredButDisabled(
   excluded: Array<{ id: string; reason: string }>
 ): Promise<boolean> {
@@ -132,7 +129,6 @@ export async function resolveActiveIds(): Promise<AcquirerId[]> {
     max: 0,
   });
 
-  // Self-heal: chave presente + disabled no admin → liga e recalcula
   if (excluded.some((e) => e.reason === "disabled_in_admin" && isConfiguredId(e.id))) {
     const healed = await autoEnableConfiguredButDisabled(excluded);
     if (healed) {
@@ -193,9 +189,10 @@ export function listAcquirerConfigs(): AcquirerConfig[] {
     gothampay: "GothamPay",
     smokepay: "SmokePay",
     kavropay: "KavroPay",
+    pixgate: "PixGate",
     sandbox: "Sandbox",
   };
-  return (["nexuspag", "profanuspay", "gothampay", "smokepay", "kavropay", "sandbox"] as AcquirerId[]).map(
+  return (["nexuspag", "profanuspay", "gothampay", "smokepay", "kavropay", "pixgate", "sandbox"] as AcquirerId[]).map(
     (id) => {
       const a = asA(adapters[id]);
       const configured = a?.isConfigured() ?? id === "sandbox";
@@ -260,5 +257,6 @@ export {
   smokepayProvider,
   kavropayProvider,
   profanuspayProvider,
+  pixgateProvider,
 };
 export type { AcquirerId, AcquirerConfig, ChargeAttemptResult, CreateChargeContext };
