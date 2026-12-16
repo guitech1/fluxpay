@@ -44,6 +44,7 @@ export default async function DashboardLayout({
 
   return (
     <DashboardChrome
+      userEmail={user.email}
       sidebar={
         <Sidebar environment={environment} organizationName={organization.name} />
       }
