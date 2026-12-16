@@ -7,8 +7,38 @@ import { authError } from "@/lib/labels";
 import { FluxLogo } from "@/components/brand/FluxLogo";
 import { TurnstileWidget, resetTurnstile } from "@/components/TurnstileWidget";
 
+function onlyDigits(v: string): string {
+  return v.replace(/\D/g, "");
+}
+
+function formatCpf(v: string): string {
+  const d = onlyDigits(v).slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+/** Validação básica de CPF (dígitos verificadores). */
+function isValidCpf(raw: string): boolean {
+  const cpf = onlyDigits(raw);
+  if (cpf.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(cpf)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(cpf[i]) * (10 - i);
+  let d1 = (sum * 10) % 11;
+  if (d1 === 10) d1 = 0;
+  if (d1 !== Number(cpf[9])) return false;
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += Number(cpf[i]) * (11 - i);
+  let d2 = (sum * 10) % 11;
+  if (d2 === 10) d2 = 0;
+  return d2 === Number(cpf[10]);
+}
+
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
+  const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -22,11 +52,19 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
 
+    const name = fullName.trim();
+    if (name.length < 3) {
+      setError("Informe seu nome completo.");
+      return;
+    }
+    if (!isValidCpf(cpf)) {
+      setError("Informe um CPF válido.");
+      return;
+    }
     if (password.length < 8) {
       setError("A senha precisa ter pelo menos 8 caracteres.");
       return;
     }
-
     if (siteKeyConfigured && !captchaToken) {
       setError("Complete a verificação de segurança antes de continuar.");
       return;
@@ -34,11 +72,15 @@ export default function SignupPage() {
 
     setLoading(true);
     const supabase = createClient();
+    const cpfDigits = onlyDigits(cpf);
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: {
+          full_name: name,
+          cpf: cpfDigits,
+        },
         ...(captchaToken ? { captchaToken } : {}),
       },
     });
@@ -47,8 +89,21 @@ export default function SignupPage() {
     if (error) {
       resetTurnstile();
       setCaptchaToken(null);
-      setError(authError(error.message));
+      const msg = error.message || "";
+      if (/users_cpf_unique|duplicate key.*cpf/i.test(msg)) {
+        setError("Este CPF já está cadastrado.");
+      } else {
+        setError(authError(msg));
+      }
       return;
+    }
+
+    // Garante persistência do CPF/nome na tabela public.users (além do trigger)
+    if (data.user?.id) {
+      await supabase
+        .from("users")
+        .update({ full_name: name, cpf: cpfDigits })
+        .eq("id", data.user.id);
     }
 
     if (data.session) {
@@ -87,14 +142,26 @@ export default function SignupPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="label">Nome</label>
+              <label className="label">Nome completo</label>
               <input
                 required
                 className="input"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Seu nome"
+                placeholder="Como no documento"
                 autoComplete="name"
+              />
+            </div>
+            <div>
+              <label className="label">CPF</label>
+              <input
+                required
+                className="input"
+                value={cpf}
+                onChange={(e) => setCpf(formatCpf(e.target.value))}
+                placeholder="000.000.000-00"
+                inputMode="numeric"
+                autoComplete="off"
               />
             </div>
             <div>
@@ -118,7 +185,7 @@ export default function SignupPage() {
                 className="input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimo 8 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 autoComplete="new-password"
               />
             </div>
