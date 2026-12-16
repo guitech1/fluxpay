@@ -17,6 +17,8 @@ import {
   Trophy,
   RefreshCcw,
   AlertTriangle,
+  Globe2,
+  FileText,
 } from "lucide-react";
 import { FluxMark } from "@/components/brand/FluxLogo";
 import type { Environment } from "@/lib/types";
@@ -38,6 +40,9 @@ const SIDEBAR_NAV: NavSection[] = [
       { href: "/dashboard/carteira", label: "Carteira Digital", icon: Landmark },
       { href: "/dashboard/wallet", label: "Extrato e saques", icon: Wallet },
       { href: "/dashboard/fluxpay-card", label: "FluxPay Card", icon: Banknote },
+      { href: "/dashboard/cobrar-cartao", label: "Cobrar via cartão", icon: CreditCard },
+      { href: "/dashboard/cobrar-boleto", label: "Cobrar via boleto", icon: FileText },
+      { href: "/dashboard/internacional", label: "Carteira internacional", icon: Globe2 },
       { href: "/dashboard/customers", label: "Clientes", icon: Users },
     ],
   },
