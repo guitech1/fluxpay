@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useAdminData,
   Loading,
@@ -60,6 +60,12 @@ type SettingsPayload = {
   };
 };
 
+type ProductFeatures = {
+  card_charge_enabled: boolean;
+  boleto_enabled: boolean;
+  international_enabled: boolean;
+};
+
 export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
   const { data, loading, error, reload } = useAdminData<SettingsPayload>("/settings");
   const maintenance = data?.maintenance;
@@ -67,6 +73,57 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
 
   const [savingMaint, setSavingMaint] = useState(false);
   const [savingStop, setSavingStop] = useState(false);
+
+  const [features, setFeatures] = useState<ProductFeatures | null>(null);
+  const [featuresLoading, setFeaturesLoading] = useState(true);
+  const [featuresSaving, setFeaturesSaving] = useState(false);
+  const [featuresError, setFeaturesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFeaturesLoading(true);
+    adminFetch<{ data: ProductFeatures }>("/product-features")
+      .then((res) => {
+        if (cancelled) return;
+        const d = (res as any)?.data || res;
+        setFeatures({
+          card_charge_enabled: Boolean(d.card_charge_enabled),
+          boleto_enabled: Boolean(d.boleto_enabled),
+          international_enabled: Boolean(d.international_enabled),
+        });
+      })
+      .catch((e) => {
+        if (!cancelled) setFeaturesError(e instanceof Error ? e.message : "Falha ao carregar produtos");
+      })
+      .finally(() => {
+        if (!cancelled) setFeaturesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveFeatures(patch: Partial<ProductFeatures>, reason: string) {
+    if (!canConfigure) return;
+    setFeaturesSaving(true);
+    setFeaturesError(null);
+    try {
+      const res = await adminFetch<{ data: ProductFeatures }>("/product-features", {
+        method: "PUT",
+        body: { ...patch, reason },
+      });
+      const d = (res as any)?.data || res;
+      setFeatures({
+        card_charge_enabled: Boolean(d.card_charge_enabled),
+        boleto_enabled: Boolean(d.boleto_enabled),
+        international_enabled: Boolean(d.international_enabled),
+      });
+    } catch (e) {
+      setFeaturesError(e instanceof Error ? e.message : "Falha ao salvar");
+    } finally {
+      setFeaturesSaving(false);
+    }
+  }
 
   async function saveMaintenance(enabled: boolean, reason: string) {
     if (!canConfigure) return;
@@ -112,6 +169,53 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
 
   return (
     <div className="space-y-4">
+      {/* Produtos: cartão, boleto, internacional */}
+      <div className="card space-y-3">
+        <div>
+          <div className="font-medium">Produtos (cartão, boleto, internacional)</div>
+          <div className="text-sm text-flux-muted mt-1">
+            Libera o menu no painel do lojista. Sem liberação, só conta de ADM da plataforma acessa.
+            O produto também precisa estar ativo na adquirente.
+          </div>
+        </div>
+        {featuresLoading ? (
+          <div className="text-sm text-flux-muted">Carregando…</div>
+        ) : features ? (
+          <div className="space-y-3">
+            {(
+              [
+                ["card_charge_enabled", "Cobrar via cartão", features.card_charge_enabled] as const,
+                ["boleto_enabled", "Cobrar via boleto", features.boleto_enabled] as const,
+                ["international_enabled", "Carteira internacional", features.international_enabled] as const,
+              ] as const
+            ).map(([key, label, on]) => (
+              <div key={key} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-flux-border px-3 py-2">
+                <div>
+                  <div className="text-sm font-medium">{label}</div>
+                  <div className="text-xs text-flux-muted">{on ? "Liberado para lojistas" : "Bloqueado (só ADM)"}</div>
+                </div>
+                {canConfigure ? (
+                  <ReasonDialogTrigger
+                    title={on ? `Bloquear ${label}` : `Liberar ${label}`}
+                    description="Alteração global para todas as contas. Fica na auditoria."
+                    confirmLabel={on ? "Bloquear" : "Liberar"}
+                    onConfirm={(reason) => saveFeatures({ [key]: !on }, reason)}
+                    disabled={featuresSaving}
+                  />
+                ) : (
+                  <button className="btn-secondary text-sm" disabled>
+                    Apenas admin
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {featuresError && (
+          <div className="text-sm text-red-300">{featuresError}</div>
+        )}
+      </div>
+
       {/* Manutenção global do site */}
       <div className="card flex flex-wrap items-center justify-between gap-4">
         <div>
