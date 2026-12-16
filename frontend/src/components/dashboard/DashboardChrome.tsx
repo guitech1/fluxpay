@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { AppLockGate } from "@/components/security/AppLockGate";
 
 function isCarteiraRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -25,6 +26,7 @@ export function DashboardChrome({
   notificationBanner,
   mobileNav,
   supportWidget,
+  userEmail,
   children,
 }: {
   sidebar: ReactNode;
@@ -33,20 +35,15 @@ export function DashboardChrome({
   notificationBanner?: ReactNode;
   mobileNav: ReactNode;
   supportWidget: ReactNode;
+  userEmail?: string | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const carteiraOnly = isCarteiraRoute(pathname);
 
-  if (carteiraOnly) {
-    return (
-      <div className="min-h-[100dvh] bg-flux-black text-white">
-        {children}
-      </div>
-    );
-  }
-
-  return (
+  const body = carteiraOnly ? (
+    <div className="min-h-[100dvh] bg-flux-black text-white">{children}</div>
+  ) : (
     <div className="flex min-h-screen bg-flux-black">
       {sidebar}
       <div className="flex-1 flex flex-col min-w-0">
@@ -61,4 +58,6 @@ export function DashboardChrome({
       {supportWidget}
     </div>
   );
+
+  return <AppLockGate userEmail={userEmail}>{body}</AppLockGate>;
 }
