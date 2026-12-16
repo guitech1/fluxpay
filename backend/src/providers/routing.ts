@@ -13,6 +13,7 @@ export const DEFAULT_PRIORITY: Record<string, number> = {
   gothampay: 20,
   smokepay: 30,
   kavropay: 40,
+  pixgate: 25,
 };
 
 /**
@@ -77,5 +78,5 @@ export function parseActivePool(envValue: string | undefined): string[] {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
   }
-  return ["nexuspag", "profanuspay", "gothampay", "smokepay", "kavropay"];
+  return ["nexuspag", "profanuspay", "gothampay", "smokepay", "kavropay", "pixgate"];
 }
