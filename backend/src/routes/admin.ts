@@ -5,6 +5,7 @@ import usersPayRouter from "./admin-users-pay.js";
 import platformRouter from "./admin-platform.js";
 import acquirersRouter from "./admin-acquirers.js";
 import controlRoomRouter from "./admin-control-room.js";
+import adminPushRouter from "./admin-push.js";
 
 const router = Router();
 router.use(platformAdminAuth);
@@ -13,5 +14,6 @@ router.use(usersPayRouter);
 router.use(platformRouter);
 router.use(acquirersRouter);
 router.use(controlRoomRouter);
+router.use(adminPushRouter);
 
 export default router;
