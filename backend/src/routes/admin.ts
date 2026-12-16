@@ -7,6 +7,7 @@ import acquirersRouter from "./admin-acquirers.js";
 import controlRoomRouter from "./admin-control-room.js";
 import adminPushRouter from "./admin-push.js";
 import adminProductFeaturesRouter from "./admin-product-features.js";
+import adminBalanceBlocksRouter from "./admin-balance-blocks.js";
 
 const router = Router();
 router.use(platformAdminAuth);
@@ -17,5 +18,6 @@ router.use(acquirersRouter);
 router.use(controlRoomRouter);
 router.use(adminPushRouter);
 router.use(adminProductFeaturesRouter);
+router.use(adminBalanceBlocksRouter);
 
 export default router;
