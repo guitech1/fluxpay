@@ -55,7 +55,7 @@ export function UsersPanel({ canAct }: { canAct: boolean }) {
   const [search, setSearch] = useState("");
   const [pendingAction, setPendingAction] = useState<{ id: string; status: string; label: string } | null>(null);
   const { data, loading, error, reload } = useAdminData<{
-    users: { id: string; email: string; full_name: string | null; status: string; status_reason: string | null; created_at: string }[];
+    users: { id: string; email: string; full_name: string | null; cpf: string | null; status: string; status_reason: string | null; created_at: string }[];
   }>(`/users?search=${encodeURIComponent(search)}`);
 
   async function setStatus(id: string, status: string, reason: string) {
@@ -73,10 +73,15 @@ export function UsersPanel({ canAct }: { canAct: boolean }) {
         <button className="btn-secondary text-sm" onClick={reload}>Buscar</button>
       </div>
       {loading ? <Loading /> : error ? <Failed message={error} /> : (
-        <AdminTable headers={["Usuário", "Status", "Criado em", "Ações"]}>
+        <AdminTable headers={["Usuário", "CPF", "Status", "Criado em", "Ações"]}>
           {(data?.users || []).map((u) => (
             <tr key={u.id}>
-              <td className="px-5 py-3">{u.full_name || u.email}<div className="text-xs text-flux-muted">{u.email}</div></td>
+              <td className="px-5 py-3">
+                <div className="font-medium">{u.full_name || "—"}</div>
+                <div className="text-xs text-flux-muted">{u.email}</div>
+                <div className="text-[10px] text-flux-muted font-mono mt-0.5">{u.id.slice(0, 8)}…</div>
+              </td>
+              <td className="px-5 py-3 font-mono text-xs">{u.cpf || "—"}</td>
               <td className="px-5 py-3"><AccountStatusBadge status={u.status} /></td>
               <td className="px-5 py-3 text-flux-muted">{formatDate(u.created_at)}</td>
               <td className="px-5 py-3">
