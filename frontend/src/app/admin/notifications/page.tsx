@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminNotificationsPage() {
   const admin = await requirePlatformAdmin();
-  const canAct = admin.role === "superadmin" || admin.role === "admin" || admin.role === "ops";
+  // Qualquer platform admin autenticado pode enviar.
+  const canAct = Boolean(admin.role);
 
   return (
     <div className="space-y-6">
