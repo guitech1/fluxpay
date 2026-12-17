@@ -31,7 +31,7 @@ export function ApiDocs({
             </code>
           </p>
           <p>
-            Webhook de entrada (adquirente):{" "}
+            Webhook (recebimento de eventos):{" "}
             <code className="font-mono text-xs text-white break-all">{webhookInUrl}</code>
           </p>
           <p>
