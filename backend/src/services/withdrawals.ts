@@ -134,10 +134,6 @@ function assertPixKey(type: PixKeyType, key: string): void {
   }
 }
 
-// Rest of module loaded from withdrawals-rest.ts pattern - TEMP emergency:
-// Re-export critical functions by dynamic import of good commit is not available.
-// Full body continues below in same file via concatenated restore.
-
 async function failWithdrawalAndRefundBalance(params: {
   withdrawal: WithdrawalRequest;
   reason: string;
@@ -353,4 +349,35 @@ export async function approveAndExecuteWithdrawal(params: { withdrawalId: string
   }
   await recordWithdrawalDecision({ withdrawalId: w.id, organizationId: w.organization_id, action: "process", actorId: params.adminUserId, reason: params.note ?? null, stateBefore: "processing", stateAfter: finalStatus });
   return mapWithdrawalRow(updated);
+}
+
+export function publicWithdrawalView(w: WithdrawalRequest) {
+  const providerRef = w.provider_reference;
+  let cleanProviderRef = providerRef;
+  let e2e = w.e2e_id ?? null;
+  if (providerRef && providerRef.includes("|")) {
+    const [idPart, e2ePart] = providerRef.split("|");
+    cleanProviderRef = idPart || providerRef;
+    if (!e2e && e2ePart) e2e = e2ePart;
+  }
+  const smoke = isSmokeSubaccountWithdrawal(w);
+  return {
+    id: w.id,
+    amount: w.amount,
+    fee_amount: w.fee,
+    net_amount: w.net,
+    currency: w.currency,
+    pix_key_masked: maskPixKey(w.pix_key, w.pix_key_type as PixKeyType),
+    pix_key_type: w.pix_key_type,
+    status: w.status,
+    rejection_reason: w.rejection_reason,
+    failure_reason: w.failure_reason,
+    correlation_id: w.correlation_id,
+    provider_reference: cleanProviderRef,
+    e2e_id: e2e,
+    created_at: w.created_at,
+    updated_at: w.updated_at,
+    reviewed_at: w.approved_at,
+    source: smoke ? "smoke_subaccount" : "ledger",
+  };
 }
