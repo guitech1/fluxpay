@@ -76,22 +76,22 @@ export default function InternacionalPage() {
       <div>
         <h1 className="text-xl font-semibold">Carteira internacional</h1>
         <p className="text-sm text-flux-muted mt-1">
-          MXN, ARS, COP, USD (Equador) e VES via PixGate. Saldos separados do BRL.
+          Gere cobranças em moeda estrangeira pela FluxPay.
         </p>
       </div>
       <form onSubmit={submit} className="card space-y-3">
         <div>
           <label className="label">Moeda</label>
           <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            <option value="MXN">MXN — México (SPEI)</option>
-            <option value="ARS">ARS — Argentina</option>
-            <option value="COP">COP — Colômbia</option>
-            <option value="USD">USD — Equador</option>
-            <option value="VES">VES — Venezuela</option>
+            <option value="MXN">MXN</option>
+            <option value="ARS">ARS</option>
+            <option value="COP">COP</option>
+            <option value="CLP">CLP</option>
+            <option value="USD">USD</option>
           </select>
         </div>
         <div>
-          <label className="label">Valor ({currency === "COP" ? "sem centavos" : "com centavos"})</label>
+          <label className="label">Valor</label>
           <input className="input" value={amount} onChange={(e) => setAmount(e.target.value)} required />
         </div>
         <div>
@@ -117,7 +117,9 @@ export default function InternacionalPage() {
             {JSON.stringify(instruction, null, 2)}
           </pre>
         )}
-        <button className="btn-primary" disabled={busy}>{busy ? "Criando…" : "Gerar cobrança"}</button>
+        <button className="btn-primary" disabled={busy}>
+          {busy ? "Criando…" : "Gerar cobrança"}
+        </button>
       </form>
     </div>
   );
