@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
 
-function useAdminData<T>(path: string) {
+export function useAdminData<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
