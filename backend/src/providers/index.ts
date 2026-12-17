@@ -81,6 +81,8 @@ export async function resolveActiveIds(): Promise<AcquirerId[]> {
     max: 0,
   });
 
+  // ADM desligou = fica desligada. Sem auto-enable.
+
   console.info(
     JSON.stringify({
       tag: "acquirer_routing",
@@ -95,7 +97,6 @@ export async function resolveActiveIds(): Promise<AcquirerId[]> {
 
 export function getProvider(environment: Environment, preferred?: string): PaymentProvider {
   if (environment === "test") return sandboxProvider;
-  // live path uses resolveActiveIds + failover; this is legacy single-provider fallback
   const preferredId = (preferred || "").toLowerCase();
   if (preferredId && asA(adapters[preferredId])?.isConfigured()) {
     return adapters[preferredId] as PaymentProvider;
@@ -106,9 +107,50 @@ export function getProvider(environment: Environment, preferred?: string): Payme
   throw new AppError(503, "provider_unavailable", "Nenhuma adquirente configurada.");
 }
 
+export function listProviders() {
+  return Object.keys(adapters);
+}
+
+export function getAdapter(id: string) {
+  return asA(adapters[id] || null);
+}
+
+export function listAcquirerConfigs(): AcquirerConfig[] {
+  return Object.keys(adapters)
+    .filter((id) => id !== "sandbox")
+    .map((id) => {
+      const a = asA(adapters[id]);
+      return {
+        id: id as AcquirerId,
+        configured: Boolean(a?.isConfigured()),
+        priority: DEFAULT_PRIORITY[id] ?? 100,
+      };
+    });
+}
+
+export async function selectProviderForCharge(
+  environment: Environment,
+  preferred?: string
+): Promise<{ provider: PaymentProvider; id: string }> {
+  if (environment === "test") return { provider: sandboxProvider, id: "sandbox" };
+  const ordered = await resolveActiveIds();
+  if (preferred && ordered.includes(preferred as AcquirerId)) {
+    const p = adapters[preferred] as PaymentProvider;
+    return { provider: p, id: preferred };
+  }
+  if (!ordered.length) throw new AppError(503, "provider_unavailable", "Nenhuma adquirente ativa.");
+  const id = ordered[0];
+  return { provider: adapters[id] as PaymentProvider, id };
+}
+
 export async function createChargeWithFailover(
-  ctx: CreateChargeContext
+  ctx: CreateChargeContext,
+  environment: Environment
 ): Promise<ChargeAttemptResult> {
+  if (environment === "test") {
+    const r = await (sandboxProvider as any).createPayment?.(ctx);
+    return r;
+  }
   const ordered = await resolveActiveIds();
   if (!ordered.length) {
     throw new AppError(503, "provider_unavailable", "Nenhuma adquirente ativa.");
@@ -122,8 +164,14 @@ export async function createChargeWithFailover(
   return engine.createCharge(ctx);
 }
 
-export function getAdapter(id: string): AcquirerAdapter | null {
-  return asA(adapters[id] || null);
-}
-
+export type { AttemptLogEntry } from "./failover-engine.js";
+export {
+  sandboxProvider,
+  nexuspagProvider,
+  gothampayProvider,
+  smokepayProvider,
+  kavropayProvider,
+  profanuspayProvider,
+  pixgateProvider,
+};
 export type { AcquirerId, AcquirerConfig, ChargeAttemptResult, CreateChargeContext };
