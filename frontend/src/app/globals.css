@@ -1,69 +1,23 @@
-/* O @import precisa vir ANTES das diretivas do Tailwind: regras @import so
-   valem no topo do arquivo CSS. Como estava (depois do @tailwind), o
-   PostCSS descartava a fonte e a interface caia no system-ui. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #0A0A0A;
-  --foreground: #FAFAFA;
-  --card: #111111;
-  --border: #242424;
-  --primary: #FC0019;
-  --muted: #8A8F98;
-}
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
+  html {
+    @apply antialiased;
+  }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-text-size-adjust: 100%;
-}
+  body {
+    @apply bg-flux-black text-white min-h-screen;
+  }
 
-body {
-  min-height: 100vh;
-  /* PWA instalado no iOS: respeita o notch e a barra inferior. */
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-/* Foco visivel para teclado, sem poluir o clique do mouse. */
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #111;
-}
-::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #444;
+  ::selection {
+    @apply bg-flux-red/30 text-white;
+  }
 }
 
 @layer components {
@@ -111,4 +65,20 @@ a {
       radial-gradient(60% 50% at 50% 0%, rgba(252, 0, 25, 0.10), transparent 70%),
       linear-gradient(to bottom, rgba(255, 255, 255, 0.03), transparent 40%);
   }
+}
+
+/* Linha vermelha correndo — header / cards */
+@keyframes flux-line-run {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+.animate-flux-line {
+  animation: flux-line-run 2.4s ease-in-out infinite;
+}
+@keyframes flux-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-flux-fade-up {
+  animation: flux-fade-up 0.7s ease-out both;
 }
