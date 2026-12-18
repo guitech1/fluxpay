@@ -4,10 +4,6 @@ import { AppError } from "../middleware/error.js";
 import type { Environment } from "../types/index.js";
 import { createCheckoutSession, payCheckoutSessionWithPix } from "./checkout.js";
 
-/**
- * Link de pagamento estilo banco: valor + descricao -> URL publica + QR + copia e cola.
- * Reutiliza checkout_sessions + createPayment (mesmo caminho NexusPag/sandbox).
- */
 export async function createPaymentLink(
   organizationId: string,
   environment: Environment,
@@ -56,6 +52,51 @@ export async function createPaymentLink(
   };
 }
 
+export async function createCardCheckoutLink(
+  organizationId: string,
+  environment: Environment,
+  input: {
+    amount: number;
+    description?: string;
+    expires_in_minutes?: number;
+  }
+) {
+  if (!input.amount || input.amount < 100) {
+    throw new AppError(400, "validation_error", "O valor minimo e R$ 1,00.");
+  }
+
+  const description = (input.description || "Pagamento no cartão").trim().slice(0, 200);
+  const expiresMinutes = input.expires_in_minutes ?? 1440;
+  const base = env.FRONTEND_URL.replace(/\/$/, "");
+
+  const session = await createCheckoutSession(organizationId, environment, {
+    amount: input.amount,
+    currency: "BRL",
+    success_url: `${base}/checkout/done?status=success`,
+    cancel_url: `${base}/checkout/done?status=cancel`,
+    line_items: [{ name: description, amount: input.amount, quantity: 1 }],
+    metadata: {
+      created_from: "card_checkout_link",
+      payment_method: "card",
+      description,
+    },
+    expires_in_minutes: expiresMinutes,
+  });
+
+  const url = `${base}/checkout/card/${session.id}`;
+
+  return {
+    id: session.id as string,
+    url,
+    amount: session.amount as number,
+    currency: (session.currency as string) || "BRL",
+    description,
+    status: session.status as string,
+    expires_at: session.expires_at as string | null,
+    payment_method: "card" as const,
+  };
+}
+
 export async function listPaymentLinks(
   organizationId: string,
   environment: Environment,
@@ -100,14 +141,6 @@ export async function listPaymentLinks(
     const payStatus = row.payment_id ? paymentMap.get(row.payment_id)?.status : null;
     let status = row.status as string;
     if (payStatus === "succeeded") status = "complete";
-    else if (
-      status === "open" &&
-      row.expires_at &&
-      new Date(row.expires_at as string) < new Date()
-    ) {
-      status = "expired";
-    }
-
     return {
       id: row.id,
       url: `${base}/checkout/${row.id}`,
@@ -115,9 +148,9 @@ export async function listPaymentLinks(
       currency: row.currency || "BRL",
       description,
       status,
-      payment_status: payStatus,
       expires_at: row.expires_at,
       created_at: row.created_at,
+      payment_status: payStatus,
     };
   });
 }

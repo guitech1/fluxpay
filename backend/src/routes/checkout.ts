@@ -5,6 +5,7 @@ import {
   createCheckoutSession,
   getCheckoutSession,
   payCheckoutSessionWithPix,
+  payCheckoutSessionWithCard,
   getCheckoutSessionStatus,
   simulateCheckoutPayment,
 } from "../services/checkout.js";
@@ -43,11 +44,12 @@ router.post("/sessions", apiKeyAuth, requireSecretKey, async (req, res, next) =>
   }
 });
 
-// Public endpoint for the hosted checkout page (no API key needed for GET by id)
 router.get("/sessions/:id", async (req, res, next) => {
   try {
     const session = await getCheckoutSession(req.params.id);
-    // Return limited public fields
+    const meta = (session.metadata || {}) as Record<string, unknown>;
+    const paymentMethod =
+      meta.payment_method === "card" ? "card" : meta.payment_method === "boleto" ? "boleto" : "pix";
     res.json({
       data: {
         id: session.id,
@@ -56,6 +58,11 @@ router.get("/sessions/:id", async (req, res, next) => {
         status: session.status,
         line_items: session.line_items,
         expires_at: session.expires_at,
+        payment_method: paymentMethod,
+        description:
+          (typeof meta.description === "string" && meta.description) ||
+          ((session.line_items as { name?: string }[] | null)?.[0]?.name) ||
+          null,
       },
     });
   } catch (err) {
@@ -63,13 +70,6 @@ router.get("/sessions/:id", async (req, res, next) => {
   }
 });
 
-// ============================================================
-// Pagina publica de checkout — quem chama e o cliente final do lojista,
-// sem API key. Por isso estas rotas sao publicas e so devolvem campos
-// publicos: nunca organization_id, provider_response ou dados internos.
-// ============================================================
-
-/** Gera (ou reaproveita) o PIX da sessao e devolve o QR Code. */
 router.post("/sessions/:id/pay", async (req, res, next) => {
   try {
     const { payment } = await payCheckoutSessionWithPix(req.params.id);
@@ -83,8 +83,6 @@ router.post("/sessions/:id/pay", async (req, res, next) => {
         pix_copy_paste: payment.pix_copy_paste ?? null,
         pix_qr_code_base64: payment.pix_qr_code_base64 ?? null,
         expires_at: payment.expires_at ?? null,
-        // Diz a pagina de checkout que este PIX e de mentira (ambiente de
-        // teste) — e o que libera o botao de simular a confirmacao.
         simulated: payment.provider === "sandbox",
       },
     });
@@ -93,11 +91,43 @@ router.post("/sessions/:id/pay", async (req, res, next) => {
   }
 });
 
-/**
- * Confirma um PIX simulado. Existe SOMENTE para ambiente de teste com provider
- * sandbox; em qualquer outro caso o service devolve 404 (ver
- * services/checkout.ts). Em producao quem confirma e o webhook da NexusPag.
- */
+router.post("/sessions/:id/pay-card", async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        token: z.string().min(8),
+        nome: z.string().min(3).max(120),
+        cpf: z.string().min(11).max(18),
+        installments: z.number().int().min(1).max(12).optional(),
+        email: z.string().email().optional(),
+        phone: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const result = await payCheckoutSessionWithCard(req.params.id, body);
+    const st = String(result.payment?.status || "").toLowerCase();
+    const provider = result.provider as Record<string, unknown> | null;
+    const refused =
+      provider?.refused === true || st === "failed" || st === "cancelled";
+    const paid = st === "succeeded" || provider?.paid === true;
+
+    res.status(paid ? 200 : 201).json({
+      data: {
+        status: paid ? "paid" : refused ? "refused" : "pending",
+        payment_id: result.payment?.id ?? null,
+        message: refused
+          ? String(provider?.message || "Cartão recusado.")
+          : paid
+            ? "Pagamento aprovado."
+            : "Pagamento em análise.",
+        success_url: result.success_url,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post("/sessions/:id/simulate-payment", async (req, res, next) => {
   try {
     res.json({ data: await simulateCheckoutPayment(req.params.id) });
@@ -106,7 +136,6 @@ router.post("/sessions/:id/simulate-payment", async (req, res, next) => {
   }
 });
 
-/** Polling do status (o PIX so confirma quando o webhook da NexusPag chega). */
 router.get("/sessions/:id/status", async (req, res, next) => {
   try {
     res.json({ data: await getCheckoutSessionStatus(req.params.id) });
