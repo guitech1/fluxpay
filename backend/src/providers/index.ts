@@ -28,9 +28,6 @@ const ROUTING_TTL_MS = 5_000;
 const cfg0 = readFailoverEnv();
 const circuitBreaker = new CircuitBreaker(cfg0.circuitThreshold, cfg0.circuitOpenMs);
 
-/** Já tentou auto-habilitar nesta instância (evita spam de upsert). */
-const autoEnabledOnce = new Set<string>();
-
 function asA(p: PaymentProvider | AcquirerAdapter): AcquirerAdapter | null {
   return "id" in p && typeof (p as AcquirerAdapter).isConfigured === "function"
     ? (p as AcquirerAdapter)
@@ -58,8 +55,8 @@ async function loadRoutingRows(): Promise<RoutingRow[]> {
     .from("acquirer_cost_config")
     .select("acquirer_id, enabled, priority");
   if (error) {
-    console.error("[providers] falha ao ler acquirer_cost_config:", error.message);
-    return routingCache?.rows ?? [];
+    console.error("acquirer_cost_config load failed", error.message);
+    return routingCache?.rows || [];
   }
   const rows = (data || []) as RoutingRow[];
   routingCache = { at: Date.now(), rows };
@@ -69,52 +66,6 @@ async function loadRoutingRows(): Promise<RoutingRow[]> {
 function isConfiguredId(id: string): boolean {
   if (id === "sandbox") return true;
   return Boolean(asA(adapters[id])?.isConfigured());
-}
-
-async function autoEnableConfiguredButDisabled(
-  excluded: Array<{ id: string; reason: string }>
-): Promise<boolean> {
-  let changed = false;
-  for (const ex of excluded) {
-    if (ex.reason !== "disabled_in_admin") continue;
-    if (!isConfiguredId(ex.id)) continue;
-    if (autoEnabledOnce.has(ex.id)) continue;
-
-    const priority = DEFAULT_PRIORITY[ex.id] ?? 100;
-    const { error } = await supabaseAdmin.from("acquirer_cost_config").upsert(
-      {
-        acquirer_id: ex.id,
-        enabled: true,
-        priority,
-        cost_percent: 5.0,
-        cost_fixed_cents: 0,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "acquirer_id" }
-    );
-
-    autoEnabledOnce.add(ex.id);
-    if (error) {
-      console.error(
-        JSON.stringify({
-          tag: "acquirer_auto_enable_failed",
-          id: ex.id,
-          message: error.message,
-        })
-      );
-      continue;
-    }
-    console.info(
-      JSON.stringify({
-        tag: "acquirer_auto_enabled",
-        id: ex.id,
-        reason: "had_credentials_but_disabled_in_admin",
-      })
-    );
-    changed = true;
-  }
-  if (changed) invalidateAcquirerRoutingCache();
-  return changed;
 }
 
 export async function resolveActiveIds(): Promise<AcquirerId[]> {
@@ -129,20 +80,7 @@ export async function resolveActiveIds(): Promise<AcquirerId[]> {
     max: 0,
   });
 
-  if (excluded.some((e) => e.reason === "disabled_in_admin" && isConfiguredId(e.id))) {
-    const healed = await autoEnableConfiguredButDisabled(excluded);
-    if (healed) {
-      rows = await loadRoutingRows();
-      const again = filterActiveAcquirers({
-        pool,
-        rows,
-        isConfigured: isConfiguredId,
-        max: 0,
-      });
-      ordered = again.ordered;
-      excluded = again.excluded;
-    }
-  }
+  // ADM desligou = fica desligada. Sem auto-enable.
 
   console.info(
     JSON.stringify({
@@ -158,32 +96,26 @@ export async function resolveActiveIds(): Promise<AcquirerId[]> {
 
 export function getProvider(environment: Environment, preferred?: string): PaymentProvider {
   if (environment === "test") return sandboxProvider;
-  if (!isLiveEnabled()) {
-    throw new AppError(
-      503,
-      "provider_unavailable",
-      "Pagamentos em produção ainda não estão disponíveis nesta conta."
-    );
+  const preferredId = (preferred || "").toLowerCase();
+  if (preferredId && asA(adapters[preferredId])?.isConfigured()) {
+    return adapters[preferredId] as PaymentProvider;
   }
-  if (preferred && preferred !== "sandbox" && adapters[preferred]) {
-    return adapters[preferred] as PaymentProvider;
+  for (const id of parseActivePool(process.env.FLUXPAY_ACTIVE_ACQUIRERS)) {
+    if (asA(adapters[id])?.isConfigured()) return adapters[id] as PaymentProvider;
   }
-  throw new AppError(
-    503,
-    "provider_unavailable",
-    "Nenhum adquirente preferido na cobrança; use o roteador de criação."
-  );
+  throw new AppError(503, "provider_unavailable", "Nenhuma adquirente configurada.");
 }
 
 export function listProviders() {
   return Object.keys(adapters);
 }
+
 export function getAdapter(id: string) {
-  return adapters[id] ? asA(adapters[id]) : null;
+  return asA(adapters[id] || null);
 }
 
 export function listAcquirerConfigs(): AcquirerConfig[] {
-  const names: Record<AcquirerId, string> = {
+  const names: Record<string, string> = {
     nexuspag: "NexusPag",
     profanuspay: "ProfanusPay",
     gothampay: "GothamPay",
