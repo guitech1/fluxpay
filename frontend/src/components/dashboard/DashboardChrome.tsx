@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppLockGate } from "@/components/security/AppLockGate";
+import { SessionWarmup } from "@/components/dashboard/SessionWarmup";
 
 function isCarteiraRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -14,11 +15,6 @@ function isCarteiraRoute(pathname: string | null): boolean {
   );
 }
 
-/**
- * Decide se o chrome do painel (Sidebar, Topbar, bottom nav, suporte)
- * aparece. Nas rotas da carteira digital renderiza só o conteúdo,
- * para ocupar a tela inteira no celular e no desktop.
- */
 export function DashboardChrome({
   sidebar,
   topbar,
@@ -59,5 +55,10 @@ export function DashboardChrome({
     </div>
   );
 
-  return <AppLockGate userEmail={userEmail}>{body}</AppLockGate>;
+  return (
+    <>
+      <SessionWarmup />
+      <AppLockGate userEmail={userEmail}>{body}</AppLockGate>
+    </>
+  );
 }
