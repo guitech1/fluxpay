@@ -1,5 +1,4 @@
 import { requireDashboardContext, canWrite } from "@/lib/dashboard-server";
-import { getPublicBaseUrl } from "@/lib/public-url";
 import { environmentLabel } from "@/lib/labels";
 import { PageHeader, SectionTitle, ErrorState } from "@/components/dashboard/ui";
 import { ApiKeysManager } from "@/components/dashboard/ApiKeysManager";
@@ -74,9 +73,7 @@ export default async function ApiPage() {
     .eq("environment", environment)
     .order("created_at", { ascending: false });
 
-  // Docs sempre com o domínio público da FluxPay (sem path de adquirente).
   const apiBaseUrl = "https://usefluxpay.com";
-  const publicBase = await getPublicBaseUrl().catch(() => apiBaseUrl);
   const markdown = buildApiMarkdown(apiBaseUrl, environment);
 
   return (
@@ -84,9 +81,9 @@ export default async function ApiPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader
           title="API e documentação"
-          description={`Referência completa da API. Ambiente: ${environmentLabel(
-            environment
-          ).toLowerCase()}.`}
+          description={`Referência completa da API. Ambiente: ${
+            environmentLabel(environment).toLowerCase()
+          }.`}
         />
         <DownloadDocsButton markdown={markdown} filename={`fluxpay-api-${environment}.md`} />
       </div>
@@ -94,9 +91,9 @@ export default async function ApiPage() {
       <section className="space-y-3">
         <SectionTitle
           title="Chaves de API"
-          description={`Credenciais do ambiente de ${environmentLabel(
-            environment
-          ).toLowerCase()}. Para o outro ambiente, troque no cabeçalho.`}
+          description={`Credenciais do ambiente de ${
+            environmentLabel(environment).toLowerCase()
+          }. Para o outro ambiente, troque no cabeçalho.`}
         />
         {error ? (
           <ErrorState detail={error.message} />
@@ -112,7 +109,7 @@ export default async function ApiPage() {
       <ApiDocs
         environment={environment}
         apiBaseUrl={apiBaseUrl}
-        webhookInUrl={`${publicBase}/v1/webhooks/pixgate`}
+        webhookInUrl={`${apiBaseUrl}/v1/webhooks`}
       />
     </div>
   );
