@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
+import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
 
 /**
  * metadataBase vem de NEXT_PUBLIC_SITE_URL (opcional): sem ela o Next monta as
@@ -73,6 +74,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className="antialiased">
         {children}
+        <InstallAppPrompt />
         <ServiceWorkerRegister />
       </body>
     </html>
