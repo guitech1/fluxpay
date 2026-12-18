@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   CreditCard,
   Wallet,
@@ -34,16 +34,8 @@ function isActive(pathname: string, href: string): boolean {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
 
   if (!pathname?.startsWith("/dashboard")) return null;
-
-  function go(href: string) {
-    startTransition(() => {
-      router.push(href);
-    });
-  }
 
   return (
     <nav
@@ -65,10 +57,9 @@ export function MobileBottomNav() {
             const Icon = item.icon;
             return (
               <li key={item.href} className="relative flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={() => go(item.href)}
-                  disabled={pending}
+                <Link
+                  href={item.href}
+                  prefetch
                   className={cn(
                     "w-full h-full flex flex-col items-center justify-center gap-0.5 text-[0.6rem]",
                     active ? "text-white" : "text-white/55"
@@ -97,7 +88,7 @@ export function MobileBottomNav() {
                       <span className="truncate max-w-full px-0.5">{item.label}</span>
                     </>
                   )}
-                </button>
+                </Link>
               </li>
             );
           })}
