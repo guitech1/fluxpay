@@ -1,12 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
+import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
 
-/**
- * metadataBase vem de NEXT_PUBLIC_SITE_URL (opcional): sem ela o Next monta as
- * URLs de Open Graph relativas, o que quebra a previa em WhatsApp/Slack. Em
- * producao, defina com a URL final do site.
- */
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 export const metadata: Metadata = {
@@ -59,8 +55,6 @@ export const viewport: Viewport = {
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
-  // viewport-fit=cover: sem isso o app instalado no iPhone deixa faixas
-  // brancas no notch e na barra inferior.
   viewportFit: "cover",
 };
 
@@ -73,6 +67,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className="antialiased">
         {children}
+        <InstallAppPrompt />
         <ServiceWorkerRegister />
       </body>
     </html>
