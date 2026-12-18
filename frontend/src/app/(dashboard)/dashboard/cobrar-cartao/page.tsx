@@ -1,49 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Loader2, CreditCard, ShieldCheck, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, CreditCard, Copy, Check, Link2 } from "lucide-react";
 import { dashboardFetch } from "@/lib/dashboard-api";
-
-declare global {
-  interface Window {
-    PagueX?: (pk: string) => {
-      mount: (sel: string) => void;
-      createToken: () => Promise<{ token: string }>;
-    };
-  }
-}
-
-const PK =
-  process.env.NEXT_PUBLIC_PAGUEX_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_PIXGATE_PUBLISHABLE_KEY ||
-  "";
-
-function onlyDigits(v: string) {
-  return v.replace(/\D/g, "");
-}
-
-function formatCpf(v: string) {
-  const d = onlyDigits(v).slice(0, 11);
-  return d
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
 
 export default function CobrarCartaoPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [amount, setAmount] = useState("");
-  const [nome, setNome] = useState("");
-  const [cpf, setCpf] = useState("");
-  const [email, setEmail] = useState("");
-  const [installments, setInstallments] = useState(1);
+  const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [status, setStatus] = useState<"idle" | "approved" | "refused" | "pending">("idle");
-  const [sdkReady, setSdkReady] = useState(false);
-  const pxRef = useRef<ReturnType<NonNullable<typeof window.PagueX>> | null>(null);
-  const mounted = useRef(false);
+  const [link, setLink] = useState<{ url: string; amount: number; description: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     dashboardFetch<{ data: { card_charge: { accessible: boolean } } }>("/pixgate-products/features")
@@ -51,94 +19,42 @@ export default function CobrarCartaoPage() {
       .catch(() => setAllowed(false));
   }, []);
 
-  useEffect(() => {
-    if (allowed !== true) return;
-    if (!PK) {
-      setErr("Chave pública do cartão não configurada (NEXT_PUBLIC_PAGUEX_PUBLISHABLE_KEY).");
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://app.pague-x.com.br/paguex.js";
-    script.async = true;
-    script.onload = () => {
-      try {
-        if (!window.PagueX) {
-          setErr("SDK de cartão indisponível.");
-          return;
-        }
-        const px = window.PagueX(PK);
-        pxRef.current = px;
-        if (!mounted.current) {
-          px.mount("#flux-card-field");
-          mounted.current = true;
-        }
-        setSdkReady(true);
-      } catch (e) {
-        setErr(e instanceof Error ? e.message : "Falha ao iniciar o campo de cartão.");
-      }
-    };
-    script.onerror = () => setErr("Não foi possível carregar o SDK de cartão.");
-    document.body.appendChild(script);
-    return () => {
-      script.remove();
-    };
-  }, [allowed]);
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
-    setMsg(null);
-    setStatus("idle");
+    setLink(null);
     try {
-      if (!pxRef.current) throw new Error("Campo de cartão ainda não está pronto.");
-      const { token } = await pxRef.current.createToken();
-      if (!token) throw new Error("Não foi possível tokenizar o cartão.");
-
       const cents = Math.round(Number(String(amount).replace(",", ".")) * 100);
       if (!Number.isFinite(cents) || cents < 100) throw new Error("Valor mínimo: R$ 1,00.");
 
-      const data = await dashboardFetch<any>("/pixgate-products/card", {
+      const data = await dashboardFetch<{
+        data: { url: string; amount: number; description: string };
+      }>("/payment-links/card", {
         method: "POST",
         body: {
-          amount_cents: cents,
-          token,
-          nome: nome.trim(),
-          cpf: onlyDigits(cpf),
-          installments,
-          email: email.trim() || undefined,
+          amount: cents,
+          description: description.trim() || undefined,
         },
       });
 
-      const payment = data?.data?.payment || data?.payment;
-      const provider = data?.data?.provider || data?.provider;
-      const st = String(payment?.status || provider?.status || "").toUpperCase();
-      const refused = Boolean(provider?.refused) || st === "CANCELLED" || st === "FAILED";
-      const paid =
-        st === "SUCCEEDED" ||
-        st === "PAID" ||
-        provider?.paid === true ||
-        payment?.status === "succeeded";
-
-      if (refused) {
-        setStatus("refused");
-        setErr(
-          (provider?.message as string) ||
-            "Cartão recusado. Peça ao pagador para tentar outro cartão."
-        );
-      } else if (paid) {
-        setStatus("approved");
-        setMsg("Pagamento aprovado.");
-      } else {
-        setStatus("pending");
-        setMsg("Pagamento em análise. O status será atualizado automaticamente.");
-      }
+      setLink({
+        url: data.data.url,
+        amount: data.data.amount,
+        description: data.data.description,
+      });
     } catch (e: any) {
-      setStatus("refused");
-      setErr(e?.message || "Falha ao processar o cartão.");
+      setErr(e?.message || "Falha ao criar o link de cartão.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function copyUrl() {
+    if (!link?.url) return;
+    await navigator.clipboard.writeText(link.url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   if (allowed === null) {
@@ -171,9 +87,9 @@ export default function CobrarCartaoPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.2em] text-flux-muted">FluxPay</p>
-                <h1 className="text-xl font-semibold tracking-tight mt-1">Pagamento no cartão</h1>
+                <h1 className="text-xl font-semibold tracking-tight mt-1">Checkout no cartão</h1>
                 <p className="text-xs text-flux-muted mt-1">
-                  Dados do cartão protegidos · não passam pelo nosso servidor
+                  Você define o valor. O cliente preenche o cartão no link.
                 </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-flux-red/15 border border-flux-red/30 flex items-center justify-center">
@@ -181,116 +97,75 @@ export default function CobrarCartaoPage() {
               </div>
             </div>
 
-            <form onSubmit={submit} className="space-y-3.5">
-              <div>
-                <label className="label">Valor (R$)</label>
-                <input
-                  className="input text-lg font-semibold"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">Nome do titular</label>
-                <input
-                  className="input"
-                  autoComplete="cc-name"
-                  placeholder="Como está no cartão"
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">CPF do titular</label>
-                <input
-                  className="input"
-                  inputMode="numeric"
-                  placeholder="000.000.000-00"
-                  value={cpf}
-                  onChange={(e) => setCpf(formatCpf(e.target.value))}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">E-mail (opcional)</label>
-                <input
-                  className="input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="cliente@email.com"
-                />
-              </div>
-
-              <div>
-                <label className="label">Cartão</label>
-                <div
-                  id="flux-card-field"
-                  className="min-h-[48px] rounded-lg border border-flux-border bg-flux-gray px-3 py-2.5"
-                />
-                {!sdkReady && (
-                  <p className="text-[11px] text-flux-muted mt-1.5 inline-flex items-center gap-1.5">
-                    <Loader2 className="w-3 h-3 animate-spin" /> Preparando campo seguro…
+            {!link ? (
+              <form onSubmit={submit} className="space-y-3.5">
+                <div>
+                  <label className="label">Valor (R$)</label>
+                  <input
+                    className="input text-lg font-semibold"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="label">Descrição (opcional)</label>
+                  <input
+                    className="input"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Ex.: Pedido 1042"
+                  />
+                </div>
+                {err && <div className="text-sm text-red-400">{err}</div>}
+                <button type="submit" className="btn-primary w-full" disabled={busy}>
+                  {busy ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Gerando link…
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="w-4 h-4" /> Gerar link para o cliente
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 space-y-2">
+                  <p className="text-sm font-medium text-emerald-300">Link pronto</p>
+                  <p className="text-xs text-flux-muted">
+                    {(link.amount / 100).toLocaleString("pt-BR", {
+                      style: "currency",
+                      currency: "BRL",
+                    })}
+                    {link.description ? ` · ${link.description}` : ""}
                   </p>
-                )}
-              </div>
-
-              <div>
-                <label className="label">Parcelas</label>
-                <select
-                  className="input"
-                  value={installments}
-                  onChange={(e) => setInstallments(Number(e.target.value))}
+                  <p className="text-xs font-mono break-all text-white leading-relaxed">{link.url}</p>
+                  <button
+                    type="button"
+                    onClick={() => void copyUrl()}
+                    className="btn-primary !min-h-0 !py-2 text-sm w-full inline-flex items-center justify-center gap-2"
+                  >
+                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    {copied ? "Copiado" : "Copiar link"}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary w-full text-sm"
+                  onClick={() => {
+                    setLink(null);
+                    setAmount("");
+                    setDescription("");
+                  }}
                 >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>
-                      {n === 1 ? "À vista" : `${n}x`}
-                    </option>
-                  ))}
-                </select>
+                  Gerar outro link
+                </button>
               </div>
-
-              {err && (
-                <div className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-sm text-red-300 flex items-start gap-2">
-                  <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{err}</span>
-                </div>
-              )}
-              {msg && status === "approved" && (
-                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-300 flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{msg}</span>
-                </div>
-              )}
-              {msg && status === "pending" && (
-                <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 flex items-start gap-2">
-                  <Clock className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{msg}</span>
-                </div>
-              )}
-
-              <button type="submit" className="btn-primary w-full" disabled={busy || !sdkReady}>
-                {busy ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Processando…
-                  </>
-                ) : (
-                  "Pagar com cartão"
-                )}
-              </button>
-
-              <p className="text-[11px] text-center text-flux-muted flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Dados do cartão tokenizados no navegador
-              </p>
-            </form>
+            )}
           </div>
         </div>
       </div>
