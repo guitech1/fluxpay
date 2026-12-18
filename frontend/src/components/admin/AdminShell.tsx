@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FluxMark } from "@/components/brand/FluxLogo";
+import { SessionWarmup } from "@/components/dashboard/SessionWarmup";
 
 const NAV = [
   { href: "/admin", label: "Visão geral", icon: ShieldCheck },
@@ -32,16 +33,14 @@ const NAV = [
   { href: "/admin/users", label: "Usuários", icon: Users },
   { href: "/admin/payments", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/withdrawals", label: "Saques", icon: Banknote },
-  { href: "/admin/med", label: "MED", icon: ShieldAlert },
-  { href: "/admin/fluxpay-card", label: "FluxPay Card", icon: CreditCard },
   { href: "/admin/notifications", label: "Notificações", icon: Bell },
+  { href: "/admin/webhooks", label: "Webhooks", icon: Webhook },
   { href: "/admin/acquirers", label: "Adquirentes", icon: Network },
   { href: "/admin/ranking", label: "Ranking", icon: Trophy },
-  { href: "/admin/support", label: "Suporte", icon: Headphones },
-  { href: "/admin/webhooks", label: "Webhooks", icon: Webhook },
-  { href: "/admin/security", label: "Segurança", icon: Activity },
   { href: "/admin/audit", label: "Auditoria", icon: ScrollText },
-  { href: "/admin/settings", label: "Plataforma", icon: Settings },
+  { href: "/admin/support", label: "Suporte", icon: Headphones },
+  { href: "/admin/settings", label: "Configurações", icon: Settings },
+  { href: "/admin/product-features", label: "Produtos", icon: Activity },
 ];
 
 export function AdminShell({
@@ -50,98 +49,79 @@ export function AdminShell({
   environment,
   children,
 }: {
-  email: string | null;
+  email: string;
   role: string;
-  environment: "test" | "live";
+  environment: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  function switchEnvironment(next: "test" | "live") {
-    if (next === environment) return;
-    document.cookie = `fluxpay_env=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  function switchEnv() {
+    const next = environment === "live" ? "test" : "live";
+    document.cookie = `fluxpay_env=${next}; path=/; max-age=31536000; samesite=lax`;
     startTransition(() => router.refresh());
   }
 
   return (
     <div className="min-h-screen bg-flux-black">
+      <SessionWarmup />
       <header className="border-b border-flux-border bg-flux-dark">
         <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center gap-4">
           <div className="flex items-center gap-2">
             <FluxMark className="w-8 h-8 shrink-0" />
             <div>
-              <div className="font-semibold tracking-tight leading-tight">FluxPay · ADM</div>
-              <div className="text-[11px] text-flux-muted capitalize">{role}</div>
+              <div className="font-semibold tracking-tight leading-none">FluxPay Admin</div>
+              <div className="text-[11px] text-flux-muted mt-0.5">{email}</div>
             </div>
           </div>
-
-          <div className="ml-auto flex items-center gap-3">
-            <div className="flex items-center rounded-lg border border-flux-border bg-flux-gray p-0.5">
-              {(["test", "live"] as const).map((env) => (
-                <button
-                  key={env}
-                  onClick={() => switchEnvironment(env)}
-                  disabled={pending}
-                  className={cn(
-                    "px-3 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-60",
-                    environment === env
-                      ? env === "live"
-                        ? "bg-flux-red text-white"
-                        : "bg-flux-gray-light text-white"
-                      : "text-flux-muted hover:text-white"
-                  )}
-                >
-                  {env === "test" ? "Teste" : "Produção"}
-                </button>
-              ))}
-            </div>
-            <span className="hidden sm:inline text-sm text-flux-muted max-w-[180px] truncate">
-              {email}
-            </span>
-            <Link
-              href="/dashboard"
-              className="text-sm text-flux-muted hover:text-white flex items-center gap-1.5"
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={switchEnv}
+              disabled={pending}
+              className="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Meu painel</span>
+              Ambiente: {environment === "live" ? "produção" : "teste"}
+            </button>
+            <Link href="/dashboard" className="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs inline-flex items-center gap-1">
+              <ArrowLeft className="w-3.5 h-3.5" /> Painel
             </Link>
           </div>
         </div>
-
-        <nav className="max-w-7xl mx-auto px-4 lg:px-8 flex gap-1 overflow-x-auto">
-          {NAV.map((item) => {
-            const active =
-              pathname === item.href ||
-              (item.href !== "/admin" && pathname.startsWith(item.href));
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-2 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
-                  active
-                    ? "border-flux-red text-white"
-                    : "border-transparent text-flux-muted hover:text-white"
-                )}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
       </header>
 
-      {environment === "live" && (
-        <div className="bg-flux-red/10 border-b border-flux-red/20 px-4 lg:px-8 py-1.5 text-xs text-flux-red-light text-center">
-          Dados de <strong>produção</strong>. Ações aqui afetam contas e dinheiro reais.
-        </div>
-      )}
-
-      <main className="max-w-7xl mx-auto px-4 lg:px-8 py-8">{children}</main>
+      <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 flex flex-col lg:flex-row gap-6">
+        <aside className="lg:w-56 shrink-0">
+          <nav className="space-y-0.5">
+            {NAV.map((item) => {
+              const active =
+                item.href === "/admin"
+                  ? pathname === "/admin"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                    active
+                      ? "bg-flux-red/15 text-white"
+                      : "text-flux-muted hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+        <main className="flex-1 min-w-0">{children}</main>
+      </div>
     </div>
   );
 }
