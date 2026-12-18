@@ -1,4 +1,4 @@
-import { createClient } from "./supabase/client";
+import { getAccessToken } from "./session-cache";
 
 function getCookie(name: string): string | undefined {
   if (typeof document === "undefined") return undefined;
@@ -29,15 +29,7 @@ export async function dashboardFetch<T = unknown>(
   path: string,
   options: { method?: string; body?: unknown } = {}
 ): Promise<T> {
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  if (!session) {
-    throw new Error("Sessao expirada. Faca login novamente.");
-  }
-
+  const accessToken = await getAccessToken();
   const orgId = getCookie("fluxpay_org_id");
   const apiUrl = resolveApiBase();
 
@@ -53,7 +45,7 @@ export async function dashboardFetch<T = unknown>(
       method: options.method || "GET",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${accessToken}`,
         "X-Organization-Id": orgId,
         "X-Environment": "live",
       },
