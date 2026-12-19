@@ -154,7 +154,12 @@ export async function transfer(params: {
   }
 
   const destination = await getCardByNumber(destDigits);
-  if (!destination || destination.status !== "approved" || destination.kyc_status !== "approved") {
+  // Destino precisa estar operacionalmente aprovado (ou bloqueado recebe? RPC aceita approved/blocked).
+  // kyc_status: se coluna existir e estiver rejected, bloqueia; pending/null em conta ja approved libera.
+  if (!destination || (destination.status !== "approved" && destination.status !== "blocked")) {
+    throw new AppError(404, "not_found", "Carteira destinataria nao encontrada ou nao aprovada.");
+  }
+  if (destination.kyc_status === "rejected") {
     throw new AppError(404, "not_found", "Carteira destinataria nao encontrada ou nao aprovada.");
   }
 
@@ -166,16 +171,19 @@ export async function transfer(params: {
 
   const publicId = generatePublicTxId();
 
+  // Assinatura real da RPC (migration 020):
+  // fluxpay_card_transfer(
+  //   p_source_card_id, p_destination_card_id, p_amount_cents,
+  //   p_requested_by, p_idempotency_key, p_public_id, p_environment
+  // )
   const { data: row, error } = await supabaseAdmin.rpc("fluxpay_card_transfer", {
     p_source_card_id: source.id,
     p_destination_card_id: destination.id,
-    p_organization_id: params.organizationId,
-    p_destination_organization_id: destination.organization_id,
-    p_user_id: params.userId,
     p_amount_cents: params.amountCents,
-    p_environment: params.environment,
+    p_requested_by: params.userId,
     p_idempotency_key: idemKey,
     p_public_id: publicId,
+    p_environment: params.environment,
   });
 
   if (error) {
@@ -184,12 +192,15 @@ export async function transfer(params: {
     if (msg.includes("insufficient") || error.code === "P0001") {
       throw new AppError(400, "validation_error", "Saldo insuficiente.");
     }
+    if (msg.includes("not approved") || msg.includes("not eligible")) {
+      throw new AppError(400, "validation_error", "Carteira de origem ou destino nao elegivel para transferencia.");
+    }
     if (msg.includes("duplicate") || error.code === "23505") {
       const { data: existing } = await supabaseAdmin
-        .from("fluxpay_card_transfers")
+        .from("fluxpay_card_transactions")
         .select("id, public_id, status, amount, created_at")
         .eq("idempotency_key", idemKey)
-        .eq("organization_id", params.organizationId)
+        .eq("source_organization_id", params.organizationId)
         .maybeSingle();
       if (existing) {
         return {
@@ -228,7 +239,7 @@ export async function transfer(params: {
   });
 
   return {
-    id: result.id,
+    id: result.transaction_id || result.id,
     public_id: result.public_id || publicId,
     status: result.status || "completed",
     amount: result.amount ?? params.amountCents,
