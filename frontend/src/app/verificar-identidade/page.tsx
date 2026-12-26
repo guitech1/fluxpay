@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function VerificarIdentidadePage() {
   const { organization, role } = await requireDashboardContext();
 
-  if (organization.kyc_required !== true || organization.kyc_status === "verified") {
+  if (organization.kyc_status === "verified") {
     redirect("/dashboard");
   }
 
