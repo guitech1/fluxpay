@@ -4,6 +4,7 @@
  */
 import { supabaseAdmin } from "../config/supabase.js";
 import { AppError } from "../middleware/error.js";
+import { env } from "../config/env.js";
 import webpush from "web-push";
 import { vapidConfigured as vapidConfiguredPure, getVapidPublicKey as getVapidPublicKeyPure } from "./vapid-config.js";
 
@@ -14,28 +15,43 @@ const TEMPLATES: Record<
   { title: string; body: (extra?: string) => string }
 > = {
   pix_generated: {
-    title: "NOVO PIX GERADO! ⏳📋",
+    title: "Novo PIX gerado",
     body: () => "Aguardando o cliente concluir o pagamento.",
   },
   sale_paid: {
-    title: "💰 Venda Paga",
+    title: "Pagamento recebido",
     body: (extra) =>
       extra
-        ? `DINHEIRO NA TELA! 🤑🔥\n${extra}\nPagamento aprovado! Bora vender mais!`
-        : "DINHEIRO NA TELA! 🤑🔥\nPagamento aprovado! Bora vender mais!",
+        ? `${extra} · Pagamento aprovado`
+        : "Pagamento aprovado. Saldo atualizado no painel.",
   },
   test_pix: {
-    title: "NOVO PIX GERADO! ⏳📋",
+    title: "Novo PIX gerado",
     body: () => "Aguardando o cliente concluir o pagamento.",
   },
   test_sale: {
-    title: "💰 Venda Paga",
+    title: "Pagamento recebido",
     body: (extra) =>
       extra
-        ? `DINHEIRO NA TELA! 🤑🔥\n${extra}\nPagamento aprovado! Bora vender mais!`
-        : "DINHEIRO NA TELA! 🤑🔥\nPagamento aprovado! Bora vender mais!",
+        ? `${extra} · Pagamento aprovado`
+        : "Pagamento aprovado. Saldo atualizado no painel.",
   },
 };
+
+/** URL absoluta do site — Android precisa disso pro ícone da notificação. */
+function publicOrigin(): string {
+  const base = (env.FRONTEND_URL || "https://usefluxpay.com").replace(/\/$/, "");
+  return base;
+}
+
+function pushAssets() {
+  const origin = publicOrigin();
+  return {
+    icon: `${origin}/icons/icon-192.png`,
+    badge: `${origin}/icons/icon-192.png`,
+    image: `${origin}/icons/icon-512.png`,
+  };
+}
 
 function vapidConfigured(): boolean {
   return vapidConfiguredPure();
@@ -89,6 +105,8 @@ async function sendToSubscription(
       process.env.VAPID_PRIVATE_KEY as string
     );
 
+    const assets = pushAssets();
+
     await webpush.sendNotification(
       {
         endpoint: sub.endpoint,
@@ -98,8 +116,9 @@ async function sendToSubscription(
         title: payload.title,
         body: payload.body,
         data: payload.data || {},
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        icon: assets.icon,
+        badge: assets.badge,
+        image: assets.image,
       }),
       { TTL: 60 * 60 * 12, urgency: "high" }
     );

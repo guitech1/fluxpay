@@ -3,10 +3,17 @@
  * - NUNCA intercepta /v1/*, /dashboard-api/*, /admin-api/*, /health
  * - Web Push: eventos push + notificationclick
  */
-const VERSION = "fluxpay-v5";
+const VERSION = "fluxpay-v6";
 const STATIC_CACHE = `${VERSION}-static`;
-const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/manifest.webmanifest"];
+const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 const NEVER_CACHE = ["/v1/", "/dashboard-api/", "/admin-api/", "/health", "/auth/"];
+
+function absUrl(pathOrUrl) {
+  if (!pathOrUrl) return self.location.origin + "/icons/icon-192.png";
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  const path = pathOrUrl.startsWith("/") ? pathOrUrl : "/" + pathOrUrl;
+  return self.location.origin + path;
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -66,16 +73,25 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "FluxPay", body: "Nova atualizacao", data: {} };
+  let data = {
+    title: "FluxPay",
+    body: "Nova atualização na sua conta",
+    data: { url: "/dashboard" },
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    image: "/icons/icon-512.png",
+  };
+
   try {
     if (event.data) {
       const parsed = event.data.json();
       data = {
         title: parsed.title || data.title,
         body: parsed.body || data.body,
-        data: parsed.data || {},
-        icon: parsed.icon || "/icons/icon-192.png",
-        badge: parsed.badge || "/icons/icon-192.png",
+        data: parsed.data || data.data,
+        icon: parsed.icon || data.icon,
+        badge: parsed.badge || data.badge,
+        image: parsed.image || data.image,
       };
     }
   } catch (_) {
@@ -84,13 +100,18 @@ self.addEventListener("push", (event) => {
     } catch (_) {}
   }
 
+  const icon = absUrl(data.icon);
+  const badge = absUrl(data.badge);
+  const image = absUrl(data.image);
+
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: data.icon || "/icons/icon-192.png",
-      badge: data.badge || "/icons/icon-192.png",
+      icon,
+      badge,
+      image,
       data: data.data || { url: "/dashboard/payments" },
-      vibrate: [120, 40, 120],
+      vibrate: [100, 50, 100],
       tag: (data.data && data.data.kind) || "fluxpay",
       renotify: true,
       requireInteraction: false,
