@@ -6,7 +6,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function VerificarIdentidadePage() {
-  const { organization, role } = await requireDashboardContext();
+  const { role } = await requireDashboardContext();
 
   return (
     <div className="min-h-screen bg-flux-black flex flex-col">
