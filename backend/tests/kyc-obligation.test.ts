@@ -1,11 +1,11 @@
 /**
- * Contratos da obrigação de KYC e da reutilização de PIX.
+ * Contratos da obrigação de KYC por conta e da reutilização de PIX.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 
-function isKycObligatory(_org: { kyc_required?: boolean | null }): boolean {
-  return true;
+function isKycObligatory(org: { kyc_required?: boolean | null }): boolean {
+  return org.kyc_required === true;
 }
 
 function shouldReusePending(params: {
@@ -19,31 +19,27 @@ function shouldReusePending(params: {
   return params.sameDocument;
 }
 
-test("kyc_required=true → usuário é obrigado", () => {
+test("conta com kyc_required=true precisa de aprovação", () => {
   assert.equal(isKycObligatory({ kyc_required: true }), true);
 });
 
-test("kyc_required=false não dispensa aprovação documental", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), true);
+test("conta legada com kyc_required=false não precisa reenviar KYC", () => {
+  assert.equal(isKycObligatory({ kyc_required: false }), false);
 });
 
-test("true → false: flag administrativa não libera a conta", () => {
+test("ADM pode dispensar KYC alterando true para false", () => {
   assert.equal(isKycObligatory({ kyc_required: true }), true);
-  assert.equal(isKycObligatory({ kyc_required: false }), true);
+  assert.equal(isKycObligatory({ kyc_required: false }), false);
 });
 
-test("false → true: obrigação volta", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), true);
+test("ADM pode voltar a exigir KYC alterando false para true", () => {
+  assert.equal(isKycObligatory({ kyc_required: false }), false);
   assert.equal(isKycObligatory({ kyc_required: true }), true);
 });
 
-test("conta antiga com kyc_required=false continua obrigada a enviar documentos", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), true);
-});
-
-test("null/undefined kyc_required não libera a conta", () => {
-  assert.equal(isKycObligatory({ kyc_required: null }), true);
-  assert.equal(isKycObligatory({}), true);
+test("null/undefined kyc_required são tratados como conta legada", () => {
+  assert.equal(isKycObligatory({ kyc_required: null }), false);
+  assert.equal(isKycObligatory({}), false);
 });
 
 test("mesmo documento pending válido → reutiliza PIX", () => {
