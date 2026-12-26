@@ -150,9 +150,8 @@ export function KycDocumentClient({ canStart }: { canStart: boolean }) {
     );
   }
 
-  const pending = submission?.status === "pending" || org?.kyc_status === "pending";
-  const rejected =
-    org?.kyc_status === "rejected" || submission?.status === "rejected";
+  const pending = submission?.status === "pending";
+  const rejected = submission?.status === "rejected";
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
