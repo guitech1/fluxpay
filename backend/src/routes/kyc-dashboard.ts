@@ -7,6 +7,10 @@ import {
   startKycVerification,
   refreshKycFromProvider,
 } from "../services/kyc.js";
+import {
+  submitKycDocuments,
+  getLatestDocumentSubmission,
+} from "../services/kyc-documents.js";
 
 const router = Router();
 
@@ -15,12 +19,34 @@ router.use(sessionAuth);
 router.get("/status", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
     const orgId = req.dashboardAuth!.organizationId;
-    // Tenta atualizar pendente com o provider (nao bloqueia se falhar)
-    const refreshed = await refreshKycFromProvider(orgId);
+    const org = await getOrganizationKyc(orgId);
+    const documentSubmission = await getLatestDocumentSubmission(orgId);
+
+    // PIX KYC legado so refresca se ainda estiver pending por provider
+    let verification = await getLatestVerification(orgId);
+    if (org.kyc_status === "pending" && verification?.status === "pending") {
+      try {
+        const refreshed = await refreshKycFromProvider(orgId);
+        verification = refreshed.verification;
+      } catch {
+        /* ignore */
+      }
+    }
+
     res.json({
       data: {
-        organization: refreshed.organization,
-        verification: refreshed.verification,
+        organization: org,
+        verification,
+        document_submission: documentSubmission
+          ? {
+              id: documentSubmission.id,
+              status: documentSubmission.status,
+              rejection_reason: documentSubmission.rejection_reason,
+              created_at: documentSubmission.created_at,
+              reviewed_at: documentSubmission.reviewed_at,
+            }
+          : null,
+        can_operate: org.kyc_required !== true || org.kyc_status === "verified",
       },
     });
   } catch (err) {
@@ -28,6 +54,37 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
   }
 });
 
+/** Envio documental: frente, verso, selfie (data URLs base64). */
+router.post("/documents", requireRole("owner", "admin"), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        front: z.string().min(100),
+        back: z.string().min(100),
+        selfie: z.string().min(100),
+      })
+      .parse(req.body);
+
+    const result = await submitKycDocuments({
+      organizationId: req.dashboardAuth!.organizationId,
+      userId: req.dashboardAuth!.userId,
+      front: body.front,
+      back: body.back,
+      selfie: body.selfie,
+    });
+
+    res.status(201).json({
+      data: {
+        organization: result.organization,
+        submission: result.submission,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Legado: PIX R$ 2 (mantido, mas a UI principal usa documentos). */
 router.post("/start", requireRole("owner", "admin"), async (req, res, next) => {
   try {
     const body = z

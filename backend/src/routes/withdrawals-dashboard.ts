@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import { sessionAuth, requireRole } from "../middleware/session-auth.js";
+import { requireKycVerified } from "../middleware/require-kyc.js";
 import {
   requestWithdrawal,
   listWithdrawals,
@@ -14,7 +15,7 @@ const router = Router();
 
 router.use(sessionAuth);
 
-router.post("/", requireRole("owner", "admin"), async (req, res, next) => {
+router.post("/", requireRole("owner", "admin"), requireKycVerified, async (req, res, next) => {
   try {
     const schema = z.object({
       amount: z.number().int().min(1000, "Valor minimo de saque: R$ 10,00."),
