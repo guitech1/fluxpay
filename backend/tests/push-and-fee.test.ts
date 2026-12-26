@@ -135,7 +135,7 @@ describe("service worker push contract", () => {
     assert.match(sw, /NEVER_CACHE/);
     assert.match(sw, /\/v1\//);
     assert.match(sw, /renotify/);
-    assert.match(sw, /fluxpay-v5/);
+    assert.match(sw, /fluxpay-v6/);
   });
 });
 

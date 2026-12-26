@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { sessionAuth, requireRole } from "../middleware/session-auth.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 import {
   getOrganizationKyc,
   getLatestVerification,
   startKycVerification,
-  refreshKycFromProvider,
 } from "../services/kyc.js";
 import {
   submitKycDocuments,
@@ -22,16 +22,8 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
     const org = await getOrganizationKyc(orgId);
     const documentSubmission = await getLatestDocumentSubmission(orgId);
 
-    // PIX KYC legado so refresca se ainda estiver pending por provider
-    let verification = await getLatestVerification(orgId);
-    if (org.kyc_status === "pending" && verification?.status === "pending") {
-      try {
-        const refreshed = await refreshKycFromProvider(orgId);
-        verification = refreshed.verification;
-      } catch {
-        /* ignore */
-      }
-    }
+    // A regra central contempla contas antigas dispensadas, bypass do ADM e KYC documental aprovado.
+    const verification = await getLatestVerification(orgId);
 
     res.json({
       data: {
@@ -46,7 +38,7 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
               reviewed_at: documentSubmission.reviewed_at,
             }
           : null,
-        can_operate: org.kyc_required !== true || org.kyc_status === "verified",
+        can_operate: await hasApprovedDocumentKyc(orgId),
       },
     });
   } catch (err) {

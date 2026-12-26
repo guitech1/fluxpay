@@ -59,11 +59,11 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = 5242880;
 
--- Novas contas: exigir KYC por padrao (nao altera quem ja esta verified)
+-- Contas criadas antes da data da migration sao grandfathered e nao reenviam KYC.
+-- O corte evita dispensar por engano contas novas criadas depois da migration.
 ALTER TABLE organizations
   ALTER COLUMN kyc_required SET DEFAULT true;
 
 UPDATE organizations
-SET kyc_required = true
-WHERE kyc_required IS DISTINCT FROM true
-  AND COALESCE(kyc_status, 'none') IS DISTINCT FROM 'verified';
+SET kyc_required = false
+WHERE created_at < TIMESTAMPTZ '2026-12-26 00:00:00+00';

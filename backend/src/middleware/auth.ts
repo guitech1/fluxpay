@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 import { hashApiKey } from "../utils/crypto.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 import type { AuthenticatedRequest, Environment } from "../types/index.js";
 
 declare global {
@@ -79,7 +80,7 @@ export async function apiKeyAuth(
     // de estourar uma exception de constraint no meio do fluxo.
     const { data: org } = await supabaseAdmin
       .from("organizations")
-      .select("status, status_reason")
+      .select("status, status_reason, kyc_status")
       .eq("id", apiKey.organization_id)
       .maybeSingle();
 
@@ -88,6 +89,17 @@ export async function apiKeyAuth(
         error: {
           type: "permission_error",
           message: "Esta conta esta com as operacoes bloqueadas. Fale com o suporte da FluxPay.",
+        },
+      });
+      return;
+    }
+
+    const isReadOnlyMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+    if (!isReadOnlyMethod && !(await hasApprovedDocumentKyc(apiKey.organization_id))) {
+      res.status(403).json({
+        error: {
+          type: "kyc_required",
+          message: "Sua conta esta em modo de consulta. Envie os documentos KYC e aguarde a aprovacao para realizar operacoes.",
         },
       });
       return;

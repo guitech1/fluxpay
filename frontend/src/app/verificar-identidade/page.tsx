@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { requireDashboardContext, canAdmin } from "@/lib/dashboard-server";
 import { KycDocumentClient } from "@/components/kyc/KycDocumentClient";
 import { FluxMark } from "@/components/brand/FluxLogo";
@@ -7,11 +6,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function VerificarIdentidadePage() {
-  const { organization, role } = await requireDashboardContext();
-
-  if (organization.kyc_required !== true || organization.kyc_status === "verified") {
-    redirect("/dashboard");
-  }
+  const { role } = await requireDashboardContext();
 
   return (
     <div className="min-h-screen bg-flux-black flex flex-col">

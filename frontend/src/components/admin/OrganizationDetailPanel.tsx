@@ -38,6 +38,7 @@ interface OrgDetail {
     status_changed_at: string | null;
     created_at: string;
     kyc_required?: boolean;
+    kyc_bypass?: boolean;
     kyc_status?: string;
     kyc_verified_at?: string | null;
     kyc_document_masked?: string | null;
@@ -157,8 +158,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
           <div>
             <h2 className="font-medium">Verificação de identidade (KYC)</h2>
             <p className="text-sm text-flux-muted mt-1">
-              Quando exigido, o lojista não acessa o painel até verificar (PIX R$ 2 ou aprovação
-              manual).
+              Contas antigas permanecem liberadas. Novas contas exigem aprovação documental, salvo liberação manual pelo ADM.
             </p>
           </div>
           <span className="text-sm">
@@ -190,12 +190,15 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
             <button
               type="button"
               className="btn-secondary text-sm"
-              disabled={kycBusy || org.kyc_status === "verified"}
-              onClick={() =>
-                postKyc({ action: "approve", note: "Aprovacao manual pelo ADM" })
-              }
+              disabled={kycBusy || org.kyc_bypass === true || org.kyc_required === false}
+              onClick={() => {
+                const reason = window.prompt("Motivo para liberar esta conta sem KYC");
+                if (reason && reason.trim().length >= 5) {
+                  postKyc({ action: "bypass", reason: reason.trim() });
+                }
+              }}
             >
-              Aprovar KYC
+              {org.kyc_bypass ? "Liberado sem KYC" : "Liberar sem KYC"}
             </button>
             <button
               type="button"

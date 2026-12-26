@@ -31,7 +31,7 @@ function assertDocument(type: "CPF" | "CNPJ", doc: string): string {
   return digits;
 }
 
-/** Obrigação atual de KYC depende SOMENTE de organizations.kyc_required. */
+/** A obrigacao e definida por conta: novas contas recebem kyc_required=true; contas legadas permanecem como estavam. */
 export function isKycObligatory(org: { kyc_required?: boolean | null }): boolean {
   return org.kyc_required === true;
 }
@@ -40,7 +40,7 @@ export async function getOrganizationKyc(organizationId: string) {
   const { data, error } = await supabaseAdmin
     .from("organizations")
     .select(
-      "id, kyc_required, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
+      "id, kyc_required, kyc_bypass, kyc_bypass_reason, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
     )
     .eq("id", organizationId)
     .maybeSingle();
@@ -314,6 +314,7 @@ export async function adminSetKycRequired(params: {
 }) {
   const updates: Record<string, unknown> = {
     kyc_required: params.required === true,
+    ...(params.required ? { kyc_bypass: false, kyc_bypass_reason: null } : {}),
     kyc_required_at: params.required ? new Date().toISOString() : null,
     kyc_required_by: params.required ? params.adminUserId : null,
   };
@@ -331,7 +332,7 @@ export async function adminSetKycRequired(params: {
     .update(updates)
     .eq("id", params.organizationId)
     .select(
-      "id, kyc_required, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
+      "id, kyc_required, kyc_bypass, kyc_bypass_reason, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
     )
     .single();
 
