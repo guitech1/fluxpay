@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { sessionAuth, requireRole } from "../middleware/session-auth.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 import {
   getOrganizationKyc,
   getLatestVerification,
