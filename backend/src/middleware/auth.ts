@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 import { hashApiKey } from "../utils/crypto.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 import type { AuthenticatedRequest, Environment } from "../types/index.js";
 
 declare global {
@@ -94,7 +95,7 @@ export async function apiKeyAuth(
     }
 
     const isReadOnlyMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
-    if (!isReadOnlyMethod && org.kyc_status !== "verified") {
+    if (!isReadOnlyMethod && !(await hasApprovedDocumentKyc(apiKey.organization_id))) {
       res.status(403).json({
         error: {
           type: "kyc_required",
