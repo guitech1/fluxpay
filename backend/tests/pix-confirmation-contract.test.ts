@@ -19,10 +19,8 @@ test("markPixPaymentSucceeded lanca erro quando RPC falha (nao return silencioso
   assert.ok(idx >= 0, "funcao deve existir");
   const slice = src.slice(idx, idx + 1800);
 
-  // Nao pode mais haver "return;" logo apos log de falha da RPC
   assert.match(slice, /pix_confirmation_failed/);
   assert.match(slice, /throw new Error/);
-  // Garantia de que o caminho de erro nao e um return vazio
   assert.ok(
     !/if \(error \|\| !updated\) \{[\s\S]*?console\.error\([\s\S]*?\);\s*return;\s*\}/.test(
       slice
@@ -33,8 +31,7 @@ test("markPixPaymentSucceeded lanca erro quando RPC falha (nao return silencioso
 
 test("webhooks propagam falha de confirmacao e so marcam evento como processado apos sucesso", () => {
   const src = readFileSync(join(root, "backend/src/routes/webhooks.ts"), "utf8");
-  assert.match(src, /case "confirm":[\s\S]*?await markPixPaymentSucceeded\(payment!\);[\s\S]*?await markProcessed\(\);/);
-  // A excecao da confirmacao segue para o handler HTTP; nao se chama markProcessed no catch.
+  assert.match(src, /case "confirm":[\s\S]*?await markPixPaymentSucceeded\(payment!, payer\);[\s\S]*?await markProcessed\(\);/);
   assert.match(src, /catch \(err\) \{\s*next\(err\);\s*\}/);
   assert.match(src, /status\(500\)/);
 });
@@ -45,7 +42,6 @@ test("reconcile nao marca processed_at quando confirmacao falha", () => {
     "utf8"
   );
   assert.match(src, /reconcile_confirm_failed/);
-  // Continua sem processed_at no catch
   const idx = src.indexOf("reconcile_confirm_failed");
   const slice = src.slice(idx - 200, idx + 400);
   assert.match(slice, /continue/);
