@@ -157,8 +157,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
           <div>
             <h2 className="font-medium">Verificação de identidade (KYC)</h2>
             <p className="text-sm text-flux-muted mt-1">
-              Quando exigido, o lojista não acessa o painel até verificar (PIX R$ 2 ou aprovação
-              manual).
+              Contas antigas permanecem liberadas. Novas contas exigem aprovação documental, salvo liberação manual pelo ADM.
             </p>
           </div>
           <span className="text-sm">
@@ -191,11 +190,14 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
               type="button"
               className="btn-secondary text-sm"
               disabled={kycBusy || org.kyc_status === "verified"}
-              onClick={() =>
-                postKyc({ action: "approve", note: "Aprovacao manual pelo ADM" })
-              }
+              onClick={() => {
+                const reason = window.prompt("Motivo para liberar esta conta sem KYC");
+                if (reason && reason.trim().length >= 5) {
+                  postKyc({ action: "bypass", reason: reason.trim() });
+                }
+              }}
             >
-              Aprovar KYC
+              Liberar sem KYC
             </button>
             <button
               type="button"
