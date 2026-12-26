@@ -105,7 +105,7 @@ export async function sessionAuth(
 
     const { data: org } = await supabaseAdmin
       .from("organizations")
-      .select("status")
+      .select("status, kyc_status")
       .eq("id", orgId)
       .maybeSingle();
 
@@ -115,6 +115,24 @@ export async function sessionAuth(
           type: "permission_error",
           message:
             "Esta conta esta com as operacoes bloqueadas. Fale com o suporte da FluxPay.",
+        },
+      });
+      return;
+    }
+
+    // Enquanto o KYC documental nao estiver aprovado, o painel fica somente para consulta.
+    // A unica mutacao permitida e o proprio envio dos documentos.
+    const isReadOnlyMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+    const isKycDocumentSubmission =
+      req.method.toUpperCase() === "POST" &&
+      req.baseUrl.endsWith("/kyc") &&
+      req.path === "/documents";
+
+    if (!isReadOnlyMethod && !isKycDocumentSubmission && org.kyc_status !== "verified") {
+      res.status(403).json({
+        error: {
+          type: "kyc_required",
+          message: "Sua conta esta em modo de consulta. Envie os documentos KYC e aguarde a aprovacao para liberar as operacoes.",
         },
       });
       return;
