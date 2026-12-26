@@ -17,7 +17,6 @@ import {
   persistPayerInfo,
 } from "../services/payments.js";
 import { decideWebhookAction } from "../services/provider-events.js";
-import { notifyAfterPixConfirmed } from "../services/payments-queries-notify.js";
 import { findOrgIdByKycProviderIds } from "../services/kyc.js";
 
 const router = Router();
@@ -260,7 +259,6 @@ router.post("/nexuspag", async (req, res, next) => {
 
       case "confirm":
         await markPixPaymentSucceeded(payment!, payer);
-        notifyAfterPixConfirmed(payment!);
         await markProcessed();
         res.status(200).json({ received: true });
         return;
