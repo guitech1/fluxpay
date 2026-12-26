@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Fingerprint, Loader2, KeyRound } from "lucide-react";
+import { Fingerprint, Loader2, KeyRound, Shield } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   biometricsSupported,
@@ -12,6 +12,7 @@ import {
   registerBiometric,
   verifyBiometric,
 } from "@/lib/app-lock";
+import { FluxMark } from "@/components/brand/FluxLogo";
 
 type Mode = "choose" | "password" | "setup";
 
@@ -158,8 +159,8 @@ export function AppLockGate({
 
   if (!ready) {
     return (
-      <div className="min-h-[100dvh] bg-white flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+      <div className="min-h-[100dvh] bg-flux-black flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-flux-red" />
       </div>
     );
   }
@@ -167,22 +168,51 @@ export function AppLockGate({
   if (!locked) return <>{children}</>;
 
   return (
-    <div className="fixed inset-0 z-[100] bg-white text-slate-900 flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 pt-10 pb-8">
-        <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-6">
-          {mode === "password" ? (
-            <KeyRound className="w-8 h-8 text-slate-600" />
-          ) : (
-            <Fingerprint className="w-8 h-8 text-slate-600" />
-          )}
+    <div className="fixed inset-0 z-[100] bg-flux-black text-white flex flex-col overflow-hidden">
+      {/* Fundo animado */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[120%] h-[50%] rounded-full bg-flux-red/20 blur-[100px] lp-pulse-glow" />
+        <div
+          className="absolute bottom-0 right-[-20%] w-[70%] h-[40%] rounded-full bg-flux-red/10 blur-[90px] lp-pulse-glow"
+          style={{ animationDelay: "1.4s" }}
+        />
+        <div className="absolute inset-0 opacity-[0.07]" style={{
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, #FC0019 1px, transparent 0)",
+          backgroundSize: "24px 24px",
+        }} />
+      </div>
+
+      <div className="relative flex-1 flex flex-col items-center justify-center px-6 pt-10 pb-8">
+        {/* Ícone com anéis */}
+        <div className="relative mb-8 animate-flux-fade-up">
+          <div className="absolute inset-0 -m-4 rounded-full border border-flux-red/20 scale-110 lp-pulse-glow" />
+          <div
+            className="absolute inset-0 -m-8 rounded-full border border-flux-red/10 scale-125 lp-pulse-glow"
+            style={{ animationDelay: "0.6s" }}
+          />
+          <div className="w-20 h-20 rounded-full bg-flux-red/15 border border-flux-red/30 flex items-center justify-center shadow-[0_0_40px_rgba(252,0,25,0.25)]">
+            {mode === "password" ? (
+              <KeyRound className="w-9 h-9 text-flux-red" />
+            ) : (
+              <Fingerprint className="w-9 h-9 text-flux-red" />
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 mb-2 animate-flux-fade-up" style={{ animationDelay: "0.05s" }}>
+          <FluxMark className="w-5 h-5" />
+          <span className="text-xs font-medium tracking-[0.2em] text-flux-muted uppercase">
+            Segurança FluxPay
+          </span>
         </div>
 
         {mode === "choose" && (
-          <>
+          <div className="w-full max-w-sm flex flex-col items-center animate-flux-fade-up" style={{ animationDelay: "0.1s" }}>
             <h1 className="text-2xl font-semibold text-center leading-tight mb-2">
-              SEGURANÇA FLUXPAY
+              Desbloqueie o painel
             </h1>
-            <p className="text-sm text-slate-500 text-center mb-8 max-w-xs">
+            <p className="text-sm text-flux-muted text-center mb-8 max-w-xs">
               Entre com a digital ou com a senha da conta.
             </p>
 
@@ -191,16 +221,22 @@ export function AppLockGate({
                 type="button"
                 disabled={busy}
                 onClick={() => void unlockWithBio()}
-                className="w-full max-w-sm h-12 rounded-full bg-[#3b5bdb] text-white font-medium text-base disabled:opacity-60"
+                className="btn-primary w-full max-w-sm h-12 text-base disabled:opacity-60"
               >
                 {busy ? (
                   <span className="inline-flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" /> Aguarde…
                   </span>
                 ) : hasCred ? (
-                  "Usar digital"
+                  <>
+                    <Fingerprint className="w-4 h-4" />
+                    Usar digital
+                  </>
                 ) : (
-                  "Ativar digital neste aparelho"
+                  <>
+                    <Shield className="w-4 h-4" />
+                    Ativar digital neste aparelho
+                  </>
                 )}
               </button>
             )}
@@ -212,42 +248,51 @@ export function AppLockGate({
                 setError(null);
                 setMode("password");
               }}
-              className="mt-4 text-sm font-medium text-[#3b5bdb]"
+              className="mt-4 text-sm font-medium text-flux-muted hover:text-white transition-colors"
             >
               Usar senha da conta
             </button>
-          </>
+          </div>
         )}
 
         {mode === "setup" && (
-          <>
+          <div className="w-full max-w-sm flex flex-col items-center animate-flux-fade-up">
             <h1 className="text-2xl font-semibold text-center mb-2">Ativar digital</h1>
-            <p className="text-sm text-slate-500 text-center mb-8 max-w-xs">
+            <p className="text-sm text-flux-muted text-center mb-8 max-w-xs">
               Na próxima vez você entra só com a digital deste celular.
             </p>
             <button
               type="button"
               disabled={busy}
               onClick={() => void setupBio()}
-              className="w-full max-w-sm h-12 rounded-full bg-[#3b5bdb] text-white font-medium disabled:opacity-60"
+              className="btn-primary w-full max-w-sm h-12 disabled:opacity-60"
             >
-              {busy ? "Registrando…" : "Registrar digital"}
+              {busy ? (
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Registrando…
+                </span>
+              ) : (
+                <>
+                  <Fingerprint className="w-4 h-4" />
+                  Registrar digital
+                </>
+              )}
             </button>
             <button
               type="button"
-              className="mt-4 text-sm text-[#3b5bdb]"
+              className="mt-4 text-sm text-flux-muted hover:text-white transition-colors"
               onClick={() => setMode("password")}
             >
               Prefiro usar senha
             </button>
-          </>
+          </div>
         )}
 
         {mode === "password" && (
-          <>
+          <div className="w-full max-w-sm flex flex-col items-center animate-flux-fade-up">
             <h1 className="text-2xl font-semibold text-center mb-2">Senha da conta</h1>
-            <p className="text-sm text-slate-500 text-center mb-6">{email}</p>
-            <div className="w-full max-w-sm space-y-3">
+            <p className="text-sm text-flux-muted text-center mb-6 break-all">{email}</p>
+            <div className="w-full space-y-3">
               <input
                 type="password"
                 autoComplete="current-password"
@@ -257,19 +302,25 @@ export function AppLockGate({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void unlockWithPassword();
                 }}
-                className="w-full h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 outline-none focus:border-[#3b5bdb]"
+                className="input"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void unlockWithPassword()}
-                className="w-full h-12 rounded-full bg-[#3b5bdb] text-white font-medium disabled:opacity-60"
+                className="btn-primary w-full h-12 disabled:opacity-60"
               >
-                {busy ? "Validando…" : "Entrar"}
+                {busy ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Validando…
+                  </span>
+                ) : (
+                  "Entrar"
+                )}
               </button>
               <button
                 type="button"
-                className="w-full text-sm text-[#3b5bdb]"
+                className="w-full text-sm text-flux-muted hover:text-white transition-colors"
                 onClick={() => {
                   setError(null);
                   setMode("choose");
@@ -278,22 +329,27 @@ export function AppLockGate({
                 Voltar
               </button>
             </div>
-          </>
+          </div>
         )}
 
         {error && (
-          <p className="mt-6 text-sm text-red-600 text-center max-w-sm" role="alert">
+          <p
+            className="mt-6 text-sm text-red-400 text-center max-w-sm animate-flux-fade-up"
+            role="alert"
+          >
             {error}
           </p>
         )}
       </div>
 
-      <div className="px-6 pb-10 text-center">
-        {email && <p className="text-sm text-slate-500 mb-2">{email}</p>}
+      <div className="relative px-6 pb-10 text-center">
+        {email && (
+          <p className="text-sm text-flux-muted mb-2 break-all">{email}</p>
+        )}
         <button
           type="button"
           onClick={() => void logout()}
-          className="text-sm font-medium text-[#3b5bdb] underline underline-offset-2"
+          className="text-sm font-medium text-flux-red hover:text-white transition-colors underline underline-offset-2"
         >
           Encerrar sessão
         </button>
