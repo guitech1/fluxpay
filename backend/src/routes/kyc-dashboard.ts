@@ -21,7 +21,7 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
     const org = await getOrganizationKyc(orgId);
     const documentSubmission = await getLatestDocumentSubmission(orgId);
 
-    // KYC legado via PIX nao aprova mais a conta. Somente a analise documental libera operacoes.
+    // A regra central contempla contas antigas dispensadas, bypass do ADM e KYC documental aprovado.
     const verification = await getLatestVerification(orgId);
 
     res.json({
@@ -37,7 +37,7 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
               reviewed_at: documentSubmission.reviewed_at,
             }
           : null,
-        can_operate: org.kyc_status === "verified" && documentSubmission?.status === "approved",
+        can_operate: await hasApprovedDocumentKyc(orgId),
       },
     });
   } catch (err) {
