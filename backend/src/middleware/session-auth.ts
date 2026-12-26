@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 import type { AuthenticatedRequest } from "../types/index.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 
 declare global {
   namespace Express {
@@ -128,7 +129,7 @@ export async function sessionAuth(
       req.baseUrl.endsWith("/kyc") &&
       req.path === "/documents";
 
-    if (!isReadOnlyMethod && !isKycDocumentSubmission && org.kyc_status !== "verified") {
+    if (!isReadOnlyMethod && !isKycDocumentSubmission && !(await hasApprovedDocumentKyc(orgId))) {
       res.status(403).json({
         error: {
           type: "kyc_required",
