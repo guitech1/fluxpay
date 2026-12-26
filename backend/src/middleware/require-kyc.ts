@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { supabaseAdmin } from "../config/supabase.js";
+import { hasApprovedDocumentKyc } from "../services/kyc-access.js";
 
 /**
  * Bloqueia qualquer operacao sem KYC documental aprovado.
@@ -25,13 +25,9 @@ export async function requireKycVerified(
       return;
     }
 
-    const { data: org, error } = await supabaseAdmin
-      .from("organizations")
-      .select("kyc_status")
-      .eq("id", orgId)
-      .maybeSingle();
+    const approved = await hasApprovedDocumentKyc(orgId);
 
-    if (error || !org || org.kyc_status !== "verified") {
+    if (!approved) {
       res.status(403).json({
         error: {
           type: "kyc_required",
