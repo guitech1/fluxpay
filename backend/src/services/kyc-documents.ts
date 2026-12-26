@@ -296,7 +296,7 @@ export async function bypassKyc(params: {
     })
     .eq("id", params.organizationId)
     .select(
-      "id, kyc_required, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason, kyc_bypass"
+      "id, kyc_required, kyc_bypass, kyc_bypass_reason, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
     )
     .single();
 
