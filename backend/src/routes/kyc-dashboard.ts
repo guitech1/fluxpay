@@ -37,7 +37,7 @@ router.get("/status", requireRole("owner", "admin", "developer", "viewer"), asyn
               reviewed_at: documentSubmission.reviewed_at,
             }
           : null,
-        can_operate: org.kyc_status === "verified",
+        can_operate: org.kyc_status === "verified" && documentSubmission?.status === "approved",
       },
     });
   } catch (err) {
