@@ -33,7 +33,7 @@ test("true → false: flag administrativa não libera a conta", () => {
 });
 
 test("false → true: obrigação volta", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), false);
+  assert.equal(isKycObligatory({ kyc_required: false }), true);
   assert.equal(isKycObligatory({ kyc_required: true }), true);
 });
 
