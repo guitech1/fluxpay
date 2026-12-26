@@ -110,6 +110,7 @@ a {
   }
 }
 
+/* ——— Landing motion ——— */
 @keyframes flux-line-run {
   0% { transform: translateX(-120%); }
   100% { transform: translateX(320%); }
@@ -117,10 +118,126 @@ a {
 .animate-flux-line {
   animation: flux-line-run 2.4s ease-in-out infinite;
 }
+
 @keyframes flux-fade-up {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-flux-fade-up {
   animation: flux-fade-up 0.7s ease-out both;
+}
+
+@keyframes lp-float {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-14px) rotate(1.5deg); }
+}
+.lp-float {
+  animation: lp-float 5.5s ease-in-out infinite;
+}
+
+@keyframes lp-float-card {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-10px) rotate(-5deg); }
+}
+.lp-float-card {
+  animation: lp-float-card 6s ease-in-out infinite;
+}
+
+@keyframes lp-pulse-glow {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.08); }
+}
+.lp-pulse-glow {
+  animation: lp-pulse-glow 4s ease-in-out infinite;
+}
+
+@keyframes lp-wave-drift {
+  0% { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(-3%) translateY(2%); }
+  100% { transform: translateX(0) translateY(0); }
+}
+.lp-wave-drift {
+  animation: lp-wave-drift 18s ease-in-out infinite;
+}
+
+@keyframes lp-wave-drift-2 {
+  0% { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(4%) translateY(-3%); }
+  100% { transform: translateX(0) translateY(0); }
+}
+.lp-wave-drift-2 {
+  animation: lp-wave-drift-2 22s ease-in-out infinite;
+}
+
+@keyframes lp-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.lp-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 60%
+  );
+  animation: lp-shimmer 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes lp-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.lp-bar {
+  transform-origin: bottom;
+  animation: lp-bar-grow 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lp-scan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20% { opacity: 0.6; }
+  80% { opacity: 0.6; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+.lp-scan-line {
+  animation: lp-scan 3.5s ease-in-out infinite;
+}
+
+/* Scroll reveal */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-reveal.lp-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+.lp-reveal-delay-1 { transition-delay: 0.08s; }
+.lp-reveal-delay-2 { transition-delay: 0.16s; }
+.lp-reveal-delay-3 { transition-delay: 0.24s; }
+.lp-reveal-delay-4 { transition-delay: 0.32s; }
+.lp-reveal-delay-5 { transition-delay: 0.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-float,
+  .lp-float-card,
+  .lp-pulse-glow,
+  .lp-wave-drift,
+  .lp-wave-drift-2,
+  .lp-shimmer::after,
+  .lp-bar,
+  .lp-scan-line {
+    animation: none !important;
+  }
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
