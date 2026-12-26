@@ -189,7 +189,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
             <button
               type="button"
               className="btn-secondary text-sm"
-              disabled={kycBusy || org.kyc_status === "verified"}
+              disabled={kycBusy || org.kyc_bypass === true || org.kyc_required === false}
               onClick={() => {
                 const reason = window.prompt("Motivo para liberar esta conta sem KYC");
                 if (reason && reason.trim().length >= 5) {
@@ -197,7 +197,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
                 }
               }}
             >
-              Liberar sem KYC
+              {org.kyc_bypass ? "Liberado sem KYC" : "Liberar sem KYC"}
             </button>
             <button
               type="button"
