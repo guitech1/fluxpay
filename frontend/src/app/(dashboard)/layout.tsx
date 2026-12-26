@@ -31,7 +31,6 @@ export default async function DashboardLayout({
   // KYC: não redireciona mais o painel inteiro — banner + bloqueio de ações no backend.
   const kycBanner = (
     <KycGateBanner
-      kycRequired={organization.kyc_required}
       kycStatus={organization.kyc_status}
       rejectionReason={organization.kyc_rejection_reason}
     />
