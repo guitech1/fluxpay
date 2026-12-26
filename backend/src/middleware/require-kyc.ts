@@ -2,8 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 
 /**
- * Bloqueia acoes sensiveis se a org exige KYC e ainda nao esta verified.
- * Fonte da verdade: organizations.kyc_required + kyc_status.
+ * Bloqueia qualquer operacao sem KYC documental aprovado.
+ * Ausencia de contexto, erro de consulta ou organizacao inexistente bloqueiam (fail closed).
  */
 export async function requireKycVerified(
   req: Request,
@@ -16,27 +16,27 @@ export async function requireKycVerified(
       (req as any).auth?.organizationId;
 
     if (!orgId) {
-      next();
+      res.status(403).json({
+        error: {
+          type: "kyc_required",
+          message: "Nao foi possivel confirmar a verificacao da conta. Envie seus documentos para analise.",
+        },
+      });
       return;
     }
 
-    const { data: org } = await supabaseAdmin
+    const { data: org, error } = await supabaseAdmin
       .from("organizations")
-      .select("kyc_required, kyc_status")
+      .select("kyc_status")
       .eq("id", orgId)
       .maybeSingle();
 
-    if (!org) {
-      next();
-      return;
-    }
-
-    if (org.kyc_required === true && org.kyc_status !== "verified") {
+    if (error || !org || org.kyc_status !== "verified") {
       res.status(403).json({
         error: {
           type: "kyc_required",
           message:
-            "Finalize a verificacao de identidade para usar esta funcao. Envie seus documentos em Verificar identidade.",
+            "Sua conta esta em modo de consulta. Envie frente, verso e selfie do documento e aguarde a aprovacao para liberar as operacoes.",
         },
       });
       return;
@@ -45,8 +45,8 @@ export async function requireKycVerified(
     next();
   } catch (err) {
     console.error("[requireKycVerified]", err);
-    res.status(500).json({
-      error: { type: "api_error", message: "Falha ao validar verificacao." },
+    res.status(503).json({
+      error: { type: "kyc_check_unavailable", message: "Nao foi possivel validar o KYC. Operacao bloqueada por seguranca." },
     });
   }
 }
