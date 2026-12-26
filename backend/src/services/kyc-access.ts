@@ -19,11 +19,11 @@ export async function hasApprovedDocumentKyc(organizationId: string): Promise<bo
 
   const { data: submission, error: submissionError } = await supabaseAdmin
     .from("kyc_submissions")
-    .select("id")
+    .select("id, status")
     .eq("organization_id", organizationId)
-    .eq("status", "approved")
+    .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  return !submissionError && Boolean(submission);
+  return !submissionError && submission?.status === "approved";
 }
