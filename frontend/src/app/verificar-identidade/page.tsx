@@ -9,10 +9,6 @@ export const dynamic = "force-dynamic";
 export default async function VerificarIdentidadePage() {
   const { organization, role } = await requireDashboardContext();
 
-  if (organization.kyc_status === "verified") {
-    redirect("/dashboard");
-  }
-
   return (
     <div className="min-h-screen bg-flux-black flex flex-col">
       <header className="border-b border-flux-border px-4 py-4 flex items-center justify-between gap-2">
