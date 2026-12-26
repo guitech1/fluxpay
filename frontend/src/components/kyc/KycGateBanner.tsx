@@ -11,11 +11,9 @@ const DISMISS_KEY = "fluxpay_kyc_banner_dismissed";
  * as funções continuam bloqueadas no backend.
  */
 export function KycGateBanner({
-  kycRequired,
   kycStatus,
   rejectionReason,
 }: {
-  kycRequired?: boolean;
   kycStatus?: string | null;
   rejectionReason?: string | null;
 }) {
@@ -29,7 +27,7 @@ export function KycGateBanner({
     }
   }, []);
 
-  if (kycRequired !== true || kycStatus === "verified") return null;
+  if (kycStatus === "verified") return null;
 
   const pending = kycStatus === "pending";
   const rejected = kycStatus === "rejected";
