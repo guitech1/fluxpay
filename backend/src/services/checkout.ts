@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { supabaseAdmin } from "../config/supabase.js";
 import { env } from "../config/env.js";
 import { AppError } from "../middleware/error.js";
+import { hasApprovedDocumentKyc } from "./kyc-access.js";
 import { createPayment, markPixPaymentSucceeded } from "./payments.js";
 import type { CreateCheckoutSessionInput, Environment, Payment } from "../types/index.js";
 
@@ -77,13 +78,7 @@ export async function getCheckoutSession(sessionId: string) {
 
 /** Checkout publico tambem respeita o KYC da organizacao que criou a cobranca. */
 async function assertCheckoutOrganizationKyc(organizationId: string): Promise<void> {
-  const { data: org, error } = await supabaseAdmin
-    .from("organizations")
-    .select("kyc_status")
-    .eq("id", organizationId)
-    .maybeSingle();
-
-  if (error || !org || org.kyc_status !== "verified") {
+  if (!(await hasApprovedDocumentKyc(organizationId))) {
     throw new AppError(
       403,
       "kyc_required",
