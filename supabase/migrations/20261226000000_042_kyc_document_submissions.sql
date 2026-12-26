@@ -59,11 +59,7 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = 5242880;
 
--- Novas contas: exigir KYC por padrao (nao altera quem ja esta verified)
+-- Novas contas exigem KYC por padrao. Nao atualizar linhas existentes:
+-- contas antigas sao grandfathered e preservam seu kyc_required atual.
 ALTER TABLE organizations
   ALTER COLUMN kyc_required SET DEFAULT true;
-
-UPDATE organizations
-SET kyc_required = true
-WHERE kyc_required IS DISTINCT FROM true
-  AND COALESCE(kyc_status, 'none') IS DISTINCT FROM 'verified';
