@@ -27,6 +27,9 @@ const PK =
   process.env.NEXT_PUBLIC_PIXGATE_PUBLISHABLE_KEY ||
   "";
 
+const CARD_FIELD_ID = "flux-card-field-public";
+const CARD_FIELD_SEL = `#${CARD_FIELD_ID}`;
+
 function onlyDigits(v: string) {
   return v.replace(/\D/g, "");
 }
@@ -66,7 +69,8 @@ export default function CardCheckoutPublicPage({
   const [outcome, setOutcome] = useState<"idle" | "paid" | "refused" | "pending">("idle");
   const [sdkReady, setSdkReady] = useState(false);
   const pxRef = useRef<ReturnType<NonNullable<typeof window.PagueX>> | null>(null);
-  const mounted = useRef(false);
+  const fieldMounted = useRef(false);
+  const scriptRef = useRef<HTMLScriptElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,36 +96,68 @@ export default function CardCheckoutPublicPage({
     };
   }, [id]);
 
+  /** Carrega o SDK uma vez e monta o campo quando o container existir. */
   useEffect(() => {
-    if (!session || session.status !== "open" || outcome === "paid") return;
+    if (!session || session.status !== "open") return;
+    if (outcome === "paid") return;
     if (!PK) {
       setErr("Checkout de cartão indisponível no momento.");
       return;
     }
-    const script = document.createElement("script");
-    script.src = "https://app.pague-x.com.br/paguex.js";
-    script.async = true;
-    script.onload = () => {
+
+    let cancelled = false;
+
+    function ensureMount() {
+      if (cancelled || !window.PagueX) return;
+      const el = document.getElementById(CARD_FIELD_ID);
+      if (!el) return;
       try {
-        if (!window.PagueX) {
-          setErr("SDK de cartão indisponível.");
-          return;
+        if (!pxRef.current) {
+          pxRef.current = window.PagueX(PK);
         }
-        const px = window.PagueX(PK);
-        pxRef.current = px;
-        if (!mounted.current) {
-          px.mount("#flux-card-field-public");
-          mounted.current = true;
+        // Sempre monta de novo se o container foi recriado (Strict Mode / re-render).
+        if (!fieldMounted.current || el.childElementCount === 0) {
+          pxRef.current.mount(CARD_FIELD_SEL);
+          fieldMounted.current = true;
         }
         setSdkReady(true);
       } catch (e) {
         setErr(e instanceof Error ? e.message : "Falha ao iniciar o campo de cartão.");
+        setSdkReady(false);
       }
-    };
-    script.onerror = () => setErr("Não foi possível carregar o campo de cartão.");
-    document.body.appendChild(script);
+    }
+
+    function onReady() {
+      if (cancelled) return;
+      // Espera o React pintar o #flux-card-field-public.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(ensureMount);
+      });
+    }
+
+    if (window.PagueX) {
+      onReady();
+    } else if (!scriptRef.current) {
+      const script = document.createElement("script");
+      script.src = "https://app.pague-x.com.br/paguex.js";
+      script.async = true;
+      script.onload = onReady;
+      script.onerror = () => {
+        if (!cancelled) setErr("Não foi possível carregar o campo de cartão.");
+      };
+      document.body.appendChild(script);
+      scriptRef.current = script;
+    } else {
+      // Script já pedido; tenta de novo quando o form reaparecer.
+      onReady();
+    }
+
     return () => {
-      script.remove();
+      cancelled = true;
+      // Não remove o script global (evita reload). Só marca o campo como desmontado
+      // para forçar mount() na próxima vez que o container existir.
+      fieldMounted.current = false;
+      setSdkReady(false);
     };
   }, [session, outcome]);
 
@@ -130,7 +166,21 @@ export default function CardCheckoutPublicPage({
     setBusy(true);
     setErr(null);
     try {
-      if (!pxRef.current) throw new Error("Campo de cartão ainda não está pronto.");
+      if (!window.PagueX || !PK) {
+        throw new Error("Campo de cartão ainda não está pronto.");
+      }
+
+      // Garante instância + mount imediatamente antes de tokenizar.
+      if (!pxRef.current) {
+        pxRef.current = window.PagueX(PK);
+      }
+      const el = document.getElementById(CARD_FIELD_ID);
+      if (!el) throw new Error("Campo de cartão não encontrado na página.");
+      if (!fieldMounted.current || el.childElementCount === 0) {
+        pxRef.current.mount(CARD_FIELD_SEL);
+        fieldMounted.current = true;
+      }
+
       const { token } = await pxRef.current.createToken();
       if (!token) throw new Error("Não foi possível tokenizar o cartão.");
 
@@ -249,7 +299,7 @@ export default function CardCheckoutPublicPage({
           <div>
             <label className="label">Cartão</label>
             <div
-              id="flux-card-field-public"
+              id={CARD_FIELD_ID}
               className="min-h-[48px] rounded-lg border border-flux-border bg-flux-gray px-3 py-2.5"
             />
             {!sdkReady && (
