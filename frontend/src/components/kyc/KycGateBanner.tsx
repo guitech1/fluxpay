@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 const DISMISS_KEY = "fluxpay_kyc_banner_dismissed";
 
 /**
- * Banner no painel quando KYC é obrigatório e ainda não verified.
+ * Banner no painel até a aprovação documental do KYC.
  * "Agora não" só esconde o banner nesta sessão de navegação (sessionStorage);
  * as funções continuam bloqueadas no backend.
  */
@@ -49,8 +49,7 @@ export function KycGateBanner({
         role="status"
         className="border-b border-amber-500/20 bg-amber-500/10 px-4 lg:px-8 py-3 text-sm text-amber-100"
       >
-        Documentos em análise. Você pode navegar no painel; cobranças, links e saques liberam após a
-        aprovação.
+        Documentos em análise. O painel fica somente para consulta; todas as operações liberam após a aprovação.
       </div>
     );
   }
