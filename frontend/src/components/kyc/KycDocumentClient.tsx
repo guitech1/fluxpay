@@ -166,8 +166,8 @@ export function KycDocumentClient({ canStart }: { canStart: boolean }) {
         <div className="card border-amber-500/25 bg-amber-500/10 text-sm text-amber-100 space-y-2">
           <p className="font-medium">Documentos em análise</p>
           <p className="text-amber-100/80">
-            Você já pode navegar no painel, mas cobranças, links e saques ficam bloqueados até a
-            aprovação.
+            O painel fica disponível somente para consulta. Todas as operações permanecem bloqueadas até a
+            aprovação documental.
           </p>
           <Link href="/dashboard" className="btn-secondary inline-flex text-sm">
             Voltar ao painel
