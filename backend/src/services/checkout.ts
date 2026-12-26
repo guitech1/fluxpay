@@ -74,10 +74,29 @@ export async function getCheckoutSession(sessionId: string) {
   return data;
 }
 
+
+/** Checkout publico tambem respeita o KYC da organizacao que criou a cobranca. */
+async function assertCheckoutOrganizationKyc(organizationId: string): Promise<void> {
+  const { data: org, error } = await supabaseAdmin
+    .from("organizations")
+    .select("kyc_status")
+    .eq("id", organizationId)
+    .maybeSingle();
+
+  if (error || !org || org.kyc_status !== "verified") {
+    throw new AppError(
+      403,
+      "kyc_required",
+      "Esta cobranca esta indisponivel porque a conta do vendedor ainda nao concluiu a verificacao documental."
+    );
+  }
+}
+
 export async function payCheckoutSessionWithPix(
   sessionId: string
 ): Promise<{ session: Record<string, unknown>; payment: Payment }> {
   const session = await getCheckoutSession(sessionId);
+  await assertCheckoutOrganizationKyc(session.organization_id);
 
   if (session.status !== "open") {
     throw new AppError(409, "invalid_request", "Esta sessao de checkout nao esta mais aberta.");
@@ -132,6 +151,7 @@ export async function payCheckoutSessionWithPix(
 
 export async function simulateCheckoutPayment(sessionId: string): Promise<{ status: string }> {
   const session = await getCheckoutSession(sessionId);
+  await assertCheckoutOrganizationKyc(session.organization_id);
 
   if (session.environment !== "test" || !session.payment_id) {
     throw new AppError(404, "not_found", "Recurso nao encontrado.");
@@ -208,6 +228,7 @@ export async function payCheckoutSessionWithCard(
   }
 ) {
   const session = await getCheckoutSession(sessionId);
+  await assertCheckoutOrganizationKyc(session.organization_id);
 
   if (session.status !== "open") {
     throw new AppError(409, "invalid_request", "Esta sessão de checkout não está mais aberta.");
