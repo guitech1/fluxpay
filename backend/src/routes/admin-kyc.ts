@@ -169,7 +169,20 @@ router.post(
         });
       }
 
-      if (body.action === "bypass") {\n        if (!body.reason) {\n          res.status(400).json({ error: { type: "validation_error", message: "Informe o motivo da liberacao sem KYC." } });\n          return;\n        }\n        after = await bypassKyc({ organizationId: orgId, adminUserId: req.platformAdmin!.userId, reason: body.reason });\n        await logAdminAction(req, {\n          action: "organization.kyc.bypass", targetType: "organization", targetId: orgId, targetLabel: orgId,\n          reason: body.reason, stateBefore: { kyc_required: before.kyc_required, kyc_status: before.kyc_status },\n          stateAfter: { kyc_required: after.kyc_required, kyc_status: after.kyc_status, kyc_bypass: true },\n        });\n      }\n\n      if (body.action === "reject") {
+      if (body.action === "bypass") {
+        if (!body.reason) {
+          res.status(400).json({ error: { type: "validation_error", message: "Informe o motivo da liberacao sem KYC." } });
+          return;
+        }
+        after = await bypassKyc({ organizationId: orgId, adminUserId: req.platformAdmin!.userId, reason: body.reason });
+        await logAdminAction(req, {
+          action: "organization.kyc.bypass", targetType: "organization", targetId: orgId, targetLabel: orgId,
+          reason: body.reason, stateBefore: { kyc_required: before.kyc_required, kyc_status: before.kyc_status },
+          stateAfter: { kyc_required: after.kyc_required, kyc_status: after.kyc_status, kyc_bypass: true },
+        });
+      }
+
+      if (body.action === "reject") {
         if (!body.reason) {
           res.status(400).json({
             error: { type: "validation_error", message: "Informe o motivo da rejeicao." },
