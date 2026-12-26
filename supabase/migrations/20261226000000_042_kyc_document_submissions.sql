@@ -59,7 +59,9 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = 5242880;
 
--- Novas contas exigem KYC por padrao. Nao atualizar linhas existentes:
--- contas antigas sao grandfathered e preservam seu kyc_required atual.
+-- Todas as contas existentes na data desta migration sao grandfathered:
+-- ficam liberadas sem reenvio. Somente novas contas recebem exigencia por default.
 ALTER TABLE organizations
   ALTER COLUMN kyc_required SET DEFAULT true;
+
+UPDATE organizations SET kyc_required = false;
