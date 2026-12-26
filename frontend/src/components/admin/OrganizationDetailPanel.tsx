@@ -38,6 +38,7 @@ interface OrgDetail {
     status_changed_at: string | null;
     created_at: string;
     kyc_required?: boolean;
+    kyc_bypass?: boolean;
     kyc_status?: string;
     kyc_verified_at?: string | null;
     kyc_document_masked?: string | null;
