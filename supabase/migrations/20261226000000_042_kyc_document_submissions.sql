@@ -59,9 +59,11 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = 5242880;
 
--- Todas as contas existentes na data desta migration sao grandfathered:
--- ficam liberadas sem reenvio. Somente novas contas recebem exigencia por default.
+-- Contas criadas antes da data da migration sao grandfathered e nao reenviam KYC.
+-- O corte evita dispensar por engano contas novas criadas depois da migration.
 ALTER TABLE organizations
   ALTER COLUMN kyc_required SET DEFAULT true;
 
-UPDATE organizations SET kyc_required = false;
+UPDATE organizations
+SET kyc_required = false
+WHERE created_at < TIMESTAMPTZ '2026-12-26 00:00:00+00';
