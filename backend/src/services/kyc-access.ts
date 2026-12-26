@@ -1,21 +1,22 @@
 import { supabaseAdmin } from "../config/supabase.js";
 
 /**
- * Fonte unica de autorizacao: status da organizacao verificado E um envio
- * documental aprovado. KYC legado/PIX e flags de bypass nao liberam operacoes.
+ * Contas antigas (kyc_required=false) e contas liberadas pelo ADM (kyc_bypass)
+ * podem operar sem novo envio documental. Contas que exigem KYC precisam de
+ * status verified e envio documental aprovado.
  */
 export async function hasApprovedDocumentKyc(organizationId: string): Promise<boolean> {
   if (!organizationId) return false;
 
-  const { data: organization, error: organizationError } = await supabaseAdmin
+  const { data: organization, error } = await supabaseAdmin
     .from("organizations")
-    .select("kyc_status")
+    .select("kyc_required, kyc_bypass, kyc_status")
     .eq("id", organizationId)
     .maybeSingle();
 
-  if (organizationError || !organization || organization.kyc_status !== "verified") {
-    return false;
-  }
+  if (error || !organization) return false;
+  if (organization.kyc_required !== true || organization.kyc_bypass === true) return true;
+  if (organization.kyc_status !== "verified") return false;
 
   const { data: submission, error: submissionError } = await supabaseAdmin
     .from("kyc_submissions")
