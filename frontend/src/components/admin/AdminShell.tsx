@@ -29,6 +29,7 @@ const NAV = [
   { href: "/admin/control-room", label: "Sala de controle", icon: Radio },
   { href: "/admin/antifraud", label: "Antifraude", icon: ShieldAlert },
   { href: "/admin/organizations", label: "Contas", icon: Building2 },
+  { href: "/admin/kyc", label: "Análise de KYC", icon: ShieldCheck },
   { href: "/admin/users", label: "Usuários", icon: Users },
   { href: "/admin/payments", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/withdrawals", label: "Saques", icon: Banknote },
