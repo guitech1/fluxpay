@@ -37,7 +37,7 @@ export function KycGateBanner({
   if (dismissed && !pending && !rejected) {
     return (
       <div className="border-b border-flux-border bg-flux-dark/80 px-4 lg:px-8 py-2 text-xs text-flux-muted flex items-center justify-between gap-3">
-        <span>Conta ainda não verificada — cobranças e saques bloqueados.</span>
+        <span>Conta ainda não verificada — painel somente para consulta; operações bloqueadas.</span>
         <Link href="/verificar-identidade" className="text-flux-red hover:underline shrink-0">
           Finalizar cadastro
         </Link>
@@ -83,7 +83,7 @@ export function KycGateBanner({
       <div>
         <p className="font-medium">Finalize seu cadastro</p>
         <p className="text-flux-muted text-xs mt-0.5">
-          Envie frente, verso e selfie com o documento para liberar cobranças e saques.
+          Envie frente, verso e selfie com o documento para liberar as operações da conta.
         </p>
       </div>
       <div className="flex items-center gap-2 shrink-0">
