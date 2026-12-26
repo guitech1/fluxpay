@@ -31,9 +31,9 @@ function assertDocument(type: "CPF" | "CNPJ", doc: string): string {
   return digits;
 }
 
-/** Toda organizacao precisa de aprovacao documental para operar; flags administrativas nao dispensam KYC. */
-export function isKycObligatory(_org: { kyc_required?: boolean | null }): boolean {
-  return true;
+/** A obrigacao e definida por conta: novas contas recebem kyc_required=true; contas legadas permanecem como estavam. */
+export function isKycObligatory(org: { kyc_required?: boolean | null }): boolean {
+  return org.kyc_required === true;
 }
 
 export async function getOrganizationKyc(organizationId: string) {
