@@ -69,6 +69,7 @@ function FileSlot({
 export function KycDocumentClient({ canStart }: { canStart: boolean }) {
   const [org, setOrg] = useState<OrgKyc | null>(null);
   const [submission, setSubmission] = useState<DocSubmission>(null);
+  const [canOperate, setCanOperate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export function KycDocumentClient({ canStart }: { canStart: boolean }) {
       }>("/kyc/status");
       setOrg(res.data.organization);
       setSubmission(res.data.document_submission);
+      setCanOperate(res.data.can_operate);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao carregar status.");
     } finally {
@@ -135,7 +137,7 @@ export function KycDocumentClient({ canStart }: { canStart: boolean }) {
     );
   }
 
-  if (org?.kyc_status === "verified") {
+  if (canOperate) {
     return (
       <div className="max-w-lg mx-auto text-center space-y-4 py-10">
         <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
