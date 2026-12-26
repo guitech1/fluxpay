@@ -23,7 +23,6 @@ import profileDashboardRouter from "./routes/profile-dashboard.js";
 import scoreDashboardRouter from "./routes/score-dashboard.js";
 import paymentLinksDashboardRouter from "./routes/payment-links-dashboard.js";
 import withdrawalsDashboardRouter from "./routes/withdrawals-dashboard.js";
-import withdrawalsAdminRouter from "./routes/withdrawals-admin.js";
 import kycDashboardRouter from "./routes/kyc-dashboard.js";
 import supportDashboardRouter from "./routes/support-dashboard.js";
 import supportAdminRouter from "./routes/support-admin.js";
@@ -103,9 +102,10 @@ app.use(limiter);
 
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
+// Limite maior para upload KYC (3 fotos em base64). Demais rotas raramente passam de poucos KB.
 app.use(
   express.json({
-    limit: "1mb",
+    limit: "18mb",
     verify: (req, _res, buf) => {
       (req as any).rawBody = buf.toString("utf8");
     },
