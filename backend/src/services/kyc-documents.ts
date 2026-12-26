@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { supabaseAdmin } from "../config/supabase.js";
 import { AppError } from "../middleware/error.js";
 import { getOrganizationKyc, isKycObligatory } from "./kyc.js";
+import { hasApprovedDocumentKyc } from "./kyc-access.js";
 
 const BUCKET = "kyc-documents";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -75,8 +76,8 @@ export async function submitKycDocuments(params: {
   if (!isKycObligatory(org)) {
     throw new AppError(400, "invalid_request", "Esta conta nao exige verificacao de identidade.");
   }
-  if (org.kyc_status === "verified") {
-    throw new AppError(409, "conflict", "Esta conta ja esta verificada.");
+  if (await hasApprovedDocumentKyc(params.organizationId)) {
+    throw new AppError(409, "conflict", "Esta conta ja possui verificacao documental aprovada.");
   }
 
   const latest = await getLatestDocumentSubmission(params.organizationId);
