@@ -40,7 +40,7 @@ export async function getOrganizationKyc(organizationId: string) {
   const { data, error } = await supabaseAdmin
     .from("organizations")
     .select(
-      "id, kyc_required, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
+      "id, kyc_required, kyc_bypass, kyc_bypass_reason, kyc_status, kyc_verified_at, kyc_document_type, kyc_document_masked, kyc_rejection_reason"
     )
     .eq("id", organizationId)
     .maybeSingle();
@@ -313,7 +313,7 @@ export async function adminSetKycRequired(params: {
   adminUserId: string;
 }) {
   const updates: Record<string, unknown> = {
-    kyc_required: params.required === true,
+    kyc_required: params.required === true,\n    kyc_bypass: params.required ? false : undefined,\n    kyc_bypass_reason: params.required ? null : undefined,
     kyc_required_at: params.required ? new Date().toISOString() : null,
     kyc_required_by: params.required ? params.adminUserId : null,
   };
