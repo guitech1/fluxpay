@@ -53,14 +53,14 @@ test("prioridade admin muda a ordem", () => {
   assert.deepEqual(ordered, ["gothampay", "smokepay", "nexuspag"]);
 });
 
-test("com config no banco, id sem linha não entra (fail-closed)", () => {
+test("sem linha administrativa, adquirente configurada permanece elegível", () => {
   const { ordered, excluded } = filterActiveAcquirers({
     pool: ["nexuspag", "gothampay"],
     rows: [{ acquirer_id: "gothampay", enabled: true, priority: 1 }],
     isConfigured: () => true,
   });
-  assert.deepEqual(ordered, ["gothampay"]);
-  assert.ok(excluded.some((e) => e.id === "nexuspag" && e.reason === "no_admin_row"));
+  assert.deepEqual(ordered, ["gothampay", "nexuspag"]);
+  assert.ok(!excluded.some((e) => e.id === "nexuspag"));
 });
 
 test("tabela vazia: bootstrap só por credencial", () => {
