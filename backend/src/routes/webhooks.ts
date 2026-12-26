@@ -18,6 +18,7 @@ import {
 } from "../services/payments.js";
 import { decideWebhookAction } from "../services/provider-events.js";
 import { findOrgIdByKycProviderIds } from "../services/kyc.js";
+import { notifyAfterPixConfirmedAwaited } from "../services/payments-queries-notify.js";
 
 const router = Router();
 
@@ -437,7 +438,7 @@ router.post("/provider", async (req, res, next) => {
     }
 
     await markPixPaymentSucceeded(payment, payer);
-    notifyAfterPixConfirmed(payment);
+    await notifyAfterPixConfirmedAwaited(payment);
     await finishEvent();
     res.status(200).json({ received: true, matched: true, payment_id: payment.id });
   } catch (err) {
