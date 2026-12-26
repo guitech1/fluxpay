@@ -1,10 +1,10 @@
-import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { MobileBottomNav } from "@/components/dashboard/MobileBottomNav";
 import { NotificationPromptBanner } from "@/components/pwa/NotificationSettings";
 import { SupportWidget } from "@/components/support/SupportWidget";
 import { DashboardChrome } from "@/components/dashboard/DashboardChrome";
+import { KycGateBanner } from "@/components/kyc/KycGateBanner";
 import { requireDashboardContext } from "@/lib/dashboard-server";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +28,14 @@ export default async function DashboardLayout({
   const { organization, environment, user, role, isPlatformAdmin } =
     await requireDashboardContext();
 
-  if (organization.kyc_required === true && organization.kyc_status !== "verified") {
-    redirect("/verificar-identidade");
-  }
+  // KYC: não redireciona mais o painel inteiro — banner + bloqueio de ações no backend.
+  const kycBanner = (
+    <KycGateBanner
+      kycRequired={organization.kyc_required}
+      kycStatus={organization.kyc_status}
+      rejectionReason={organization.kyc_rejection_reason}
+    />
+  );
 
   const statusBanner =
     organization.status !== "active" ? (
@@ -57,7 +62,12 @@ export default async function DashboardLayout({
           isPlatformAdmin={isPlatformAdmin}
         />
       }
-      statusBanner={statusBanner}
+      statusBanner={
+        <>
+          {kycBanner}
+          {statusBanner}
+        </>
+      }
       notificationBanner={<NotificationPromptBanner />}
       mobileNav={<MobileBottomNav />}
       supportWidget={<SupportWidget />}
