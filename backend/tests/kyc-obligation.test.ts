@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-function isKycObligatory(org: { kyc_required?: boolean | null }): boolean {
-  return org.kyc_required === true;
+function isKycObligatory(_org: { kyc_required?: boolean | null }): boolean {
+  return true;
 }
 
 function shouldReusePending(params: {
@@ -23,13 +23,13 @@ test("kyc_required=true → usuário é obrigado", () => {
   assert.equal(isKycObligatory({ kyc_required: true }), true);
 });
 
-test("kyc_required=false → usuário NÃO é obrigado", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), false);
+test("kyc_required=false não dispensa aprovação documental", () => {
+  assert.equal(isKycObligatory({ kyc_required: false }), true);
 });
 
-test("true → false: obrigação desaparece", () => {
+test("true → false: flag administrativa não libera a conta", () => {
   assert.equal(isKycObligatory({ kyc_required: true }), true);
-  assert.equal(isKycObligatory({ kyc_required: false }), false);
+  assert.equal(isKycObligatory({ kyc_required: false }), true);
 });
 
 test("false → true: obrigação volta", () => {
@@ -37,13 +37,13 @@ test("false → true: obrigação volta", () => {
   assert.equal(isKycObligatory({ kyc_required: true }), true);
 });
 
-test("pending antigo + kyc_required=false NÃO obriga", () => {
-  assert.equal(isKycObligatory({ kyc_required: false }), false);
+test("conta antiga com kyc_required=false continua obrigada a enviar documentos", () => {
+  assert.equal(isKycObligatory({ kyc_required: false }), true);
 });
 
-test("null/undefined kyc_required NÃO obriga", () => {
-  assert.equal(isKycObligatory({ kyc_required: null }), false);
-  assert.equal(isKycObligatory({}), false);
+test("null/undefined kyc_required não libera a conta", () => {
+  assert.equal(isKycObligatory({ kyc_required: null }), true);
+  assert.equal(isKycObligatory({}), true);
 });
 
 test("mesmo documento pending válido → reutiliza PIX", () => {
