@@ -41,6 +41,7 @@ export default function SignupPage() {
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -65,6 +66,10 @@ export default function SignupPage() {
       setError("A senha precisa ter pelo menos 8 caracteres.");
       return;
     }
+    if (!acceptedPrivacy) {
+      setError("Aceite a Política de Privacidade para criar a conta.");
+      return;
+    }
     if (siteKeyConfigured && !captchaToken) {
       setError("Complete a verificação de segurança antes de continuar.");
       return;
@@ -80,6 +85,7 @@ export default function SignupPage() {
         data: {
           full_name: name,
           cpf: cpfDigits,
+          privacy_accepted_at: new Date().toISOString(),
         },
         ...(captchaToken ? { captchaToken } : {}),
       },
@@ -98,7 +104,6 @@ export default function SignupPage() {
       return;
     }
 
-    // Garante persistência do CPF/nome na tabela public.users (além do trigger)
     if (data.user?.id) {
       await supabase
         .from("users")
@@ -190,6 +195,27 @@ export default function SignupPage() {
               />
             </div>
 
+            <label className="flex items-start gap-3 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acceptedPrivacy}
+                onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 rounded border-flux-border bg-flux-gray text-flux-red focus:ring-flux-red/40"
+              />
+              <span className="text-sm text-flux-muted leading-snug">
+                Li e aceito a{" "}
+                <Link
+                  href="/privacidade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-flux-red hover:underline"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Política de Privacidade
+                </Link>
+              </span>
+            </label>
+
             <TurnstileWidget onToken={setCaptchaToken} />
 
             {error && (
@@ -203,7 +229,11 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={loading || (siteKeyConfigured && !captchaToken)}
+              disabled={
+                loading ||
+                !acceptedPrivacy ||
+                (siteKeyConfigured && !captchaToken)
+              }
               className="btn-primary w-full"
             >
               {loading ? "Criando..." : "Criar conta"}
