@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { dashboardFetch } from "@/lib/dashboard-api";
 
 const DISMISS_KEY = "fluxpay_kyc_banner_dismissed";
 
@@ -18,6 +19,9 @@ export function KycGateBanner({
   rejectionReason?: string | null;
 }) {
   const [dismissed, setDismissed] = useState(true);
+  const [canOperate, setCanOperate] = useState(false);
+  const [gateStatus, setGateStatus] = useState(kycStatus);
+  const [gateRejectionReason, setGateRejectionReason] = useState(rejectionReason);
 
   useEffect(() => {
     try {
@@ -27,10 +31,38 @@ export function KycGateBanner({
     }
   }, []);
 
-  if (kycStatus === "verified") return null;
+  useEffect(() => {
+    dashboardFetch<{
+      data: {
+        can_operate: boolean;
+        organization: { kyc_status?: string | null; kyc_rejection_reason?: string | null };
+        document_submission: { status?: string | null; rejection_reason?: string | null } | null;
+      };
+    }>("/kyc/status")
+      .then((res) => {
+        setCanOperate(res.data.can_operate);
+        setGateStatus(
+          res.data.can_operate
+            ? "verified"
+            : res.data.document_submission?.status === "pending"
+              ? "pending"
+              : res.data.document_submission?.status === "rejected"
+                ? "rejected"
+                : "none"
+        );
+        setGateRejectionReason(
+          res.data.document_submission?.rejection_reason ||
+          res.data.organization.kyc_rejection_reason ||
+          null
+        );
+      })
+      .catch(() => setCanOperate(false));
+  }, []);
 
-  const pending = kycStatus === "pending";
-  const rejected = kycStatus === "rejected";
+  if (canOperate) return null;
+
+  const pending = gateStatus === "pending";
+  const rejected = gateStatus === "rejected";
 
   if (dismissed && !pending && !rejected) {
     return (
@@ -62,7 +94,7 @@ export function KycGateBanner({
       >
         <span>
           Verificação rejeitada
-          {rejectionReason ? `: ${rejectionReason}` : "."} Envie os documentos novamente.
+          {gateRejectionReason ? `: ${gateRejectionReason}` : "."} Envie os documentos novamente.
         </span>
         <Link href="/verificar-identidade" className="btn-secondary text-xs px-3 py-1.5 shrink-0">
           Reenviar documentos
