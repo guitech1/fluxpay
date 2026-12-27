@@ -105,4 +105,15 @@ document.querySelectorAll('.bx,.card,.pos').forEach(e=>e.onpointermove=v=>{const
 </script><script>
 const way=document.getElementById('way');function road(){const r=way.getBoundingClientRect(),y=Math.min(Math.max(innerHeight*.65-r.top,0),r.height);way.querySelector('i').style.height=y+'px';way.querySelectorAll('li').forEach(l=>l.classList.toggle('lit',l.offsetTop<y))}addEventListener('scroll',road,{passive:true});road();
 const dg=document.querySelector('.dg');dg.onclick=()=>{dg.classList.add('ok');dg.lastElementChild.textContent='Liberado (demonstração)';setTimeout(()=>{dg.classList.remove('ok');dg.lastElementChild.textContent='Toque para ver'},2000)};
-</script></body></html>
+</script><script>
+/* Navegação explícita dos botões de autenticação, inclusive dentro do iframe da landing. */
+document.addEventListener("click", function (event) {
+  const link = event.target.closest('a[href="/signup"], a[href="/login"]');
+  if (!link) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const destination = new URL(link.getAttribute("href"), window.location.origin).href;
+  window.top.location.assign(destination);
+}, true);
+</script>
+</body></html>
