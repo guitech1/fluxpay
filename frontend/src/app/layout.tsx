@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
+import { PwaSplash } from "@/components/pwa/PwaSplash";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -67,6 +68,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className="antialiased">
         {children}
+        <PwaSplash />
         <InstallAppPrompt />
         <ServiceWorkerRegister />
       </body>
