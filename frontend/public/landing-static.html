@@ -65,7 +65,7 @@ const n=document.getElementById('n'),tm=document.querySelector('.tm i'),s0=Date.
 document.querySelectorAll('article,details').forEach(e=>e.onpointermove=v=>{const r=e.getBoundingClientRect();e.style.setProperty('--x',v.clientX-r.left+'px');e.style.setProperty('--y',v.clientY-r.top+'px')});
 
 </script><script>
-document.querySelectorAll('.seg a').forEach(a=>{const set=()=>a.parentNode.querySelectorAll('a').forEach(x=>x.classList.toggle('on',x===a));a.onpointerdown=a.onpointerenter=a.onfocus=set;a.onclick=e=>{e.preventDefault();set()}});
+document.querySelectorAll('.seg a').forEach(a=>{const set=()=>a.parentNode.querySelectorAll('a').forEach(x=>x.classList.toggle('on',x===a));a.onpointerdown=a.onpointerenter=a.onfocus=set;a.onclick=()=>{set()}});
 (()=>{const c=document.getElementById('flux'),g=c.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let W,H,px=.5,py=.5,tx=.5,ty=.5,sy=0;
 const size=()=>{const r=Math.min(devicePixelRatio,1.5);W=c.clientWidth;H=c.clientHeight;c.width=W*r;c.height=H*r;g.setTransform(r,0,0,r,0,0)};size();addEventListener('resize',()=>{size();if(still)draw(4000)});
 addEventListener('pointermove',e=>{tx=e.clientX/W;ty=e.clientY/H},{passive:true});
