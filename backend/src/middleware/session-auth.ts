@@ -122,18 +122,21 @@ export async function sessionAuth(
     }
 
     // Enquanto o KYC documental nao estiver aprovado, o painel fica somente para consulta.
-    // A unica mutacao permitida e o proprio envio dos documentos.
-    const isReadOnlyMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+    // Mutacoes permitidas: envio de documentos KYC (frente/verso/selfie).
+    const method = req.method.toUpperCase();
+    const isReadOnlyMethod = ["GET", "HEAD", "OPTIONS"].includes(method);
+    const fullPath = `${req.baseUrl || ""}${req.path || ""}`;
+    const original = (req.originalUrl || "").split("?")[0];
     const isKycDocumentSubmission =
-      req.method.toUpperCase() === "POST" &&
-      req.baseUrl.endsWith("/kyc") &&
-      req.path === "/documents";
+      method === "POST" &&
+      (/\/kyc\/documents\/?$/.test(fullPath) || /\/kyc\/documents\/?$/.test(original));
 
     if (!isReadOnlyMethod && !isKycDocumentSubmission && !(await hasApprovedDocumentKyc(orgId))) {
       res.status(403).json({
         error: {
           type: "kyc_required",
-          message: "Sua conta esta em modo de consulta. Envie os documentos KYC e aguarde a aprovacao para liberar as operacoes.",
+          message:
+            "Sua conta esta em modo de consulta. Envie frente, verso e selfie do documento e aguarde a aprovacao para liberar as operacoes.",
         },
       });
       return;
