@@ -150,7 +150,7 @@ const io=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target
 document.querySelectorAll('.rev').forEach(s=>io.observe(s));
 const n=document.getElementById('n'),tm=document.querySelector('.tm i'),s0=Date.now();
 setInterval(()=>{const s=(Date.now()-s0)/1000%4;if(n)n.textContent='0'+Math.floor(s);if(tm)tm.style.setProperty('--p',Math.min(s/3,1)*360+'deg')},80);
-document.querySelectorAll('.seg a').forEach(a=>{a.onclick=e=>{e.preventDefault();location.href=a.textContent.includes('Criar')?'/signup':'/login'}});
+document.querySelectorAll('.seg a').forEach(a=>{a.setAttribute('rel','noopener');});
 (()=>{
 const c=document.getElementById('flux');if(!c)return;
 const g=c.getContext('2d');let W,H,px=.5,py=.5,tx=.5,ty=.5;
