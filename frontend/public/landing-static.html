@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FluxPay — Receba por PIX</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#070708;color:#fff;font:15px/1.6 Geist,system-ui,sans-serif;overflow-x:hidden}
+.w{max-width:1100px;margin:auto;padding:0 22px}section{padding:80px 0}em{font-style:normal;color:#f0113c}
+h1,h2{font-weight:500;letter-spacing:-.035em;line-height:1.08;margin-bottom:18px}
+h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(29px,4vw,44px)}p{color:#9a9a9f}a{color:inherit;text-decoration:none}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+.logo{font-weight:600;font-size:18px;display:flex;align-items:center;gap:8px}
+.btn{display:inline-block;padding:11px 20px;border-radius:99px;background:#19191c;border:1px solid #2b2b30}
+.red{background:#f0113c;border-color:#f0113c}.g{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.phone{width:270px;margin:auto;border:7px solid #222226;border-radius:40px;padding:22px 14px;background:#0e0e10;transform:rotate(6deg);box-shadow:0 30px 90px #f0113c40;animation:fl 6s ease-in-out infinite}
+.bal{background:linear-gradient(135deg,#f0113c,#70001a);border-radius:16px;padding:16px;font-size:26px;font-weight:600}
+.bal small{display:block;font-size:11px;font-weight:400}
+.bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:14px}.bars i{flex:1;background:linear-gradient(#f0113c,#3a0711);border-radius:4px;animation:bar 2.4s ease-in-out infinite alternate}
+.bars i:nth-child(2n){animation-delay:-1.2s}@keyframes bar{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+@keyframes fl{50%{transform:translateY(-14px) rotate(1deg)}}
+.c{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:30px}
+article{background:#101012;border:1px solid #222226;border-radius:14px;padding:22px;transition:.3s}
+article:hover{border-color:#f0113c;transform:translateY(-5px)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.center{text-align:center}
+.dash{margin-top:30px;text-align:left;background:#0e0e10;border:1px solid #26262a;border-radius:18px;padding:18px}
+.dash strong{font-size:26px;display:block}
+details{border-bottom:1px solid #222;padding:16px 0}summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:#f0113c}[open] summary::after{transform:rotate(45deg)}
+.end{padding:130px 0;background:radial-gradient(ellipse 50% 80% at 50% 100%,#f0113c99,transparent);text-align:center}
+.intro{position:fixed;inset:0;z-index:99;background:#e1001f;display:grid;place-items:center;font:600 40px Geist,sans-serif;animation:up .9s 1.4s cubic-bezier(.8,0,.2,1) forwards;pointer-events:none}
+.intro span{animation:pop .7s both}@keyframes up{to{transform:translateY(-101%);visibility:hidden}}@keyframes pop{from{opacity:0;transform:translateY(30px)}}
+.rev{opacity:0;transform:translateY(45px);transition:.8s cubic-bezier(.2,.7,.2,1)}.rev.on{opacity:1;transform:none}
+canvas#flux{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1}
+@media(max-width:760px){.g,.steps{grid-template-columns:1fr}nav .links{display:none}section{padding:55px 0}}
+</style>
+</head>
+<body>
+<div class="intro"><span>FluxPay</span></div>
+<canvas id="flux"></canvas>
+<main>
+<nav class="w">
+  <a href="/" class="logo"><svg width="18" height="20" viewBox="0 0 120 128"><path d="M60 10.1L107 37.1V90.9L60 117.9L13 90.9V37.1Z" fill="#FC0019"/><path fill="#0A0A0A" d="M56 38h25v14.3H56zM40 52.3h15v14.3H40zM56 66.6h25v14.3H56zM40 80.9h15v14.3H40z"/></svg>FluxPay</a>
+  <div class="links" style="display:flex;gap:22px;font-size:14px;color:#9a9a9f">
+    <a href="#produto">Produto</a><a href="#como">Como funciona</a><a href="#faq">FAQ</a>
+  </div>
+  <div style="display:flex;gap:10px">
+    <a href="/login" class="btn">Entrar</a>
+    <a href="/signup" class="btn red">Criar conta</a>
+  </div>
+</nav>
+
+<section class="w g">
+  <div>
+    <h1>Receba por PIX com <em>controle total</em> do início ao fim.</h1>
+    <p>Cobranças, checkout hospedado, confirmação automática e um painel que revela exatamente onde está cada real.</p>
+    <div class="acts">
+      <a href="/signup" class="btn red">Criar conta grátis</a>
+      <a href="/login" class="btn">Já tenho conta</a>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="bal"><small>Saldo disponível</small>R$ 22.550,92</div>
+    <div class="bars" style="height:70px;margin-top:18px">
+      <i style="height:40%"></i><i style="height:55%"></i><i style="height:35%"></i><i style="height:70%"></i>
+      <i style="height:50%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:90%"></i>
+    </div>
+  </div>
+</section>
+
+<section class="w" id="produto">
+  <h2 class="center">Tudo o que sua operação precisa para <em>receber por PIX</em></h2>
+  <div class="c">
+    <article><h3>Cobranças em segundos</h3><p>Gere pelo painel ou API e receba a confirmação automaticamente.</p></article>
+    <article><h3>Checkout hospedado</h3><p>Página de pagamento pronta e segura, com a sua marca.</p></article>
+    <article><h3>Link de pagamento</h3><p>Envie no WhatsApp ou redes e cobre onde o cliente estiver.</p></article>
+    <article><h3>Painel financeiro</h3><p>Saldo, extrato, cobranças e clientes na mesma tela.</p></article>
+    <article><h3>API e webhooks</h3><p>REST, webhooks assinados e documentação dentro da conta.</p></article>
+    <article><h3>Segurança</h3><p>Isolamento por conta, chaves em hash e auditoria.</p></article>
+  </div>
+</section>
+
+<section class="w" id="como">
+  <h2 class="center">Como começar</h2>
+  <div class="steps">
+    <article><strong style="color:#f0113c">01</strong><h3>Crie sua conta</h3><p>Cadastro em um minuto, no ambiente de teste.</p></article>
+    <article><strong style="color:#f0113c">02</strong><h3>Gere uma cobrança</h3><p>QR Code e copia e cola na hora.</p></article>
+    <article><strong style="color:#f0113c">03</strong><h3>Integre quando quiser</h3><p>Chaves de API e webhooks na sua conta.</p></article>
+  </div>
+</section>
+
+<section class="w center">
+  <h2>Painel em tempo real</h2>
+  <div class="dash">
+    <div class="c" style="margin:0">
+      <div><p style="font-size:12px;color:#9a9a9f">Saldo</p><strong>R$ 22.550</strong></div>
+      <div><p style="font-size:12px;color:#9a9a9f">Recebido hoje</p><strong>R$ 61.480</strong></div>
+      <div><p style="font-size:12px;color:#9a9a9f">Pagas</p><strong>1.284</strong></div>
+    </div>
+  </div>
+</section>
+
+<section class="w" id="faq">
+  <h2>Perguntas frequentes</h2>
+  <details><summary>Preciso pagar alguma coisa para criar minha conta?</summary><p>Não. A criação da conta é gratuita e você começa no ambiente de teste.</p></details>
+  <details><summary>Como funciona o ambiente de teste?</summary><p>Sandbox isolado: cobranças e webhooks sem dinheiro real.</p></details>
+  <details><summary>Como sei que o pagamento foi confirmado?</summary><p>Confirmação automática no painel e webhook assinado.</p></details>
+  <details><summary>Posso vender pelo WhatsApp?</summary><p>Sim. Link de pagamento ou QR/copia e cola do painel.</p></details>
+  <details><summary>Meus dados ficam protegidos?</summary><p>Sim. Isolamento por conta, chaves só como hash e auditoria.</p></details>
+</section>
+
+<section class="end" id="conta">
+  <div class="w">
+    <h2>Comece pelo ambiente de teste.</h2>
+    <p>Crie a conta, gere uma cobrança e veja o fluxo inteiro funcionando.</p>
+    <div class="acts" style="justify-content:center">
+      <a href="/signup" class="btn red">Criar conta</a>
+      <a href="/login" class="btn">Entrar</a>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+document.querySelectorAll('main section').forEach((s,i)=>{if(i)s.classList.add('rev')});
+const io=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add('on');io.unobserve(x.target)}}),{threshold:.12});
+document.querySelectorAll('.rev').forEach(s=>io.observe(s));
+(()=>{const c=document.getElementById('flux'),g=c.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let W,H,px=.5,py=.5,tx=.5,ty=.5,sy=0;
+const size=()=>{const r=Math.min(devicePixelRatio,1.5);W=c.clientWidth;H=c.clientHeight;c.width=W*r;c.height=H*r;g.setTransform(r,0,0,r,0,0)};size();addEventListener('resize',size);
+addEventListener('pointermove',e=>{tx=e.clientX/W;ty=e.clientY/H},{passive:true});
+const R=[{y:.22,a:.13,f:1.3,s:.21,col:'240,17,60'},{y:.62,a:.17,f:1.0,s:-.16,col:'255,70,110'},{y:.92,a:.10,f:1.7,s:.27,col:'170,10,70'}],N=26;
+function Y(r,i,u,t){const k=i/N,tw=Math.sin(u*3.1*r.f+t*r.s+sy*.0016+r.y*9);return H*r.y+Math.sin(u*4.2*r.f+t*r.s*1.7+sy*.0022)*H*r.a*.6+(k-.5)*H*r.a*1.5*tw+Math.sin(u*9+k*5+t*.5)*5+Math.exp(-((u-px)**2)*22)*(py-r.y)*H*.16}
+function draw(ms){const t=ms/1000;px+=(tx-px)*.04;py+=(ty-py)*.04;sy+=(scrollY-sy)*.08;g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';
+for(const r of R){for(let i=0;i<=N;i++){g.beginPath();for(let x=-10;x<=W+14;x+=12){const y=Y(r,i,x/W,t);x<0?g.moveTo(x,y):g.lineTo(x,y)}g.strokeStyle=`rgba(${r.col},${i%13==0?.6:.17})`;g.lineWidth=i%13==0?1.3:.8;g.stroke()}}
+g.globalCompositeOperation='source-over';if(!still)requestAnimationFrame(draw)}
+requestAnimationFrame(draw)})();
+</script>
+</body>
+</html>
