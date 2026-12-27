@@ -6,8 +6,7 @@
   # tsc no backend; package.json em dist com type:module (ESM).
   # A função netlify/functions/api.ts importa ../../backend/dist/index.js
   # de forma que o esbuild da Netlify embuta express e deps no bundle.
-  # Concatena as partes do HTML EXATO da landing (designer) antes do build Next.
-  command = "npm install --workspaces --include-workspace-root --include=dev && npm run build --workspace=backend && printf '%s\n' '{\"type\":\"module\"}' > backend/dist/package.json && cat frontend/public/landing-static-part-0.html frontend/public/landing-static-part-1.html frontend/public/landing-static-part-2.html frontend/public/landing-static-part-3.html > frontend/public/landing-static.html && npm run build --workspace=frontend"
+  command = "npm install --workspaces --include-workspace-root --include=dev && npm run build --workspace=backend && printf '%s\n' '{\"type\":\"module\"}' > backend/dist/package.json && npm run build --workspace=frontend"
   publish = "frontend/.next"
   functions = "netlify/functions"
 
