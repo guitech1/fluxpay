@@ -1,6 +1,7 @@
 /**
  * PixGate (app.pixgateip.com) — PIX cash-in adapter no mesmo contrato das outras adquirentes.
  * Auth: header Apikey. Webhook via postback URL (sem assinatura obrigatória na docs).
+ * Evento PIX: transaction_paid (underscore). Card/boleto: transaction.paid (ponto).
  */
 import type { PaymentStatus, PixDetails } from "../types/index.js";
 import type { AcquirerAdapter, AcquirerHealthStatus } from "./types.js";
@@ -30,18 +31,26 @@ function extractPayer(data: Record<string, unknown>): {
   payerDocument: string | null;
   payerBank: string | null;
 } {
+  const nested =
+    data.payer && typeof data.payer === "object"
+      ? (data.payer as Record<string, unknown>)
+      : null;
   const name =
     (typeof data.payer_name === "string" && data.payer_name) ||
     (typeof data.payerName === "string" && data.payerName) ||
+    (typeof nested?.name === "string" && nested.name) ||
     null;
   const doc =
     (typeof data.payer_document === "string" && data.payer_document) ||
     (typeof data.payerDocument === "string" && data.payerDocument) ||
+    (typeof nested?.document === "string" && nested.document) ||
     null;
   const bank =
     (typeof data.payer_bank === "string" && data.payer_bank) ||
     (typeof data.payerBank === "string" && data.payerBank) ||
     (typeof data.bank_name === "string" && data.bank_name) ||
+    (typeof nested?.bank_name === "string" && nested.bank_name) ||
+    (typeof nested?.bank === "string" && nested.bank) ||
     null;
   return {
     payerName: name ? String(name).trim() || null : null,
@@ -113,14 +122,18 @@ export const pixgateProvider: AcquirerAdapter = {
     if (typeof meta.telefone === "string" || typeof meta.phone === "string") {
       body.telefone = onlyDigits(meta.telefone ?? meta.phone);
     }
+    // Rota dedicada SEM assinatura (PixGate não assina postback).
+    // Nunca mandar para /v1/webhooks/provider (exige HMAC das outras adquirentes).
     if (params.webhookUrl) {
-      const u = new URL(params.webhookUrl);
-      // Prefer dedicated route; also tag provider for /provider fallback
-      if (!u.pathname.includes("pixgate")) {
-        u.pathname = u.pathname.replace(/\/?$/, "") + "/pixgate";
+      try {
+        const u = new URL(params.webhookUrl);
+        u.pathname = "/v1/webhooks/pixgate";
+        u.search = "";
+        body.postback = u.toString();
+      } catch {
+        const origin = String(params.webhookUrl).replace(/\/v1\/webhooks.*$/i, "");
+        body.postback = `${origin}/v1/webhooks/pixgate`;
       }
-      u.searchParams.set("provider", "pixgate");
-      body.postback = u.toString();
     }
 
     const attemptTimeoutMs = Math.max(
