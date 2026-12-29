@@ -94,10 +94,12 @@ export default async function WalletPage({
   const currency = primary?.currency || organization.default_currency || "BRL";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-4">
       <PageHeader
         title="Carteira"
         description="Saldo da conta e histórico de movimentações no ambiente selecionado"
+        backHref="/dashboard"
+        backLabel="Painel"
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
