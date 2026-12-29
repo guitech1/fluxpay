@@ -9,7 +9,51 @@ import { notifyAfterPixConfirmed } from "../services/payments-queries-notify.js"
 
 const router = Router();
 
-/** PixGate postback — transaction.paid / refused / chargeback (+ global). */
+/** Extrai pagador do postback PixGate (flat + nested payer). */
+function extractPixgatePayer(payload: Record<string, unknown>): {
+  name: string | null;
+  document: string | null;
+  bank: string | null;
+  end2end: string | null;
+} {
+  const nested =
+    payload.payer && typeof payload.payer === "object"
+      ? (payload.payer as Record<string, unknown>)
+      : null;
+
+  const name =
+    (typeof payload.payer_name === "string" && payload.payer_name.trim()) ||
+    (typeof payload.payerName === "string" && payload.payerName.trim()) ||
+    (typeof nested?.name === "string" && nested.name.trim()) ||
+    null;
+
+  const document =
+    (typeof payload.payer_document === "string" && payload.payer_document.trim()) ||
+    (typeof payload.payerDocument === "string" && payload.payerDocument.trim()) ||
+    (typeof nested?.document === "string" && nested.document.trim()) ||
+    null;
+
+  const bank =
+    (typeof payload.payer_bank === "string" && payload.payer_bank.trim()) ||
+    (typeof payload.payerBank === "string" && payload.payerBank.trim()) ||
+    (typeof payload.bank_name === "string" && payload.bank_name.trim()) ||
+    (typeof nested?.bank_name === "string" && nested.bank_name.trim()) ||
+    (typeof nested?.bank === "string" && nested.bank.trim()) ||
+    null;
+
+  const end2end =
+    (typeof payload.end2end === "string" && payload.end2end.trim()) ||
+    (typeof payload.end_to_end_id === "string" && payload.end_to_end_id.trim()) ||
+    null;
+
+  return { name, document, bank, end2end };
+}
+
+/**
+ * PixGate postback — PIX usa event `transaction_paid` (underscore);
+ * card/boleto usam `transaction.paid` (ponto).
+ * Sem assinatura obrigatória na docs.
+ */
 router.post(["/", "/pixgate", "/provider/pixgate"], async (req, res, next) => {
   try {
     const payload = (req.body || {}) as Record<string, unknown>;
@@ -23,18 +67,31 @@ router.post(["/", "/pixgate", "/provider/pixgate"], async (req, res, next) => {
     }
 
     const statusRaw = String(payload.status || "").toUpperCase();
+    // PIX cash-in oficial: transaction_paid (underscore). Aceitar também o ponto e status PAID.
     const isPaid =
+      eventType === "transaction_paid" ||
       eventType === "transaction.paid" ||
       eventType === "withdraw_paid" ||
       statusRaw === "PAID";
     const isFailed =
       eventType === "transaction.refused" ||
       eventType === "transaction.chargeback" ||
+      eventType === "transaction_refused" ||
       ["CANCELLED", "CANCELED", "REFUSED", "REVERSED", "DISPUTED"].includes(statusRaw);
 
-    const payment =
+    let payment =
       (await getPaymentByProviderReference({ txid: providerEventId })) ||
       (await getPaymentByProviderReference({ externalId: providerEventId }));
+
+    // Fallback: provider_payment_id
+    if (!payment) {
+      const { data } = await supabaseAdmin
+        .from("payments")
+        .select("*")
+        .eq("provider_payment_id", providerEventId)
+        .maybeSingle();
+      if (data) payment = data as typeof payment;
+    }
 
     const { data: insertedEvent, error: dedupeError } = await supabaseAdmin
       .from("provider_events")
@@ -72,21 +129,7 @@ router.post(["/", "/pixgate", "/provider/pixgate"], async (req, res, next) => {
         .eq("id", eventId);
     };
 
-    const payer = {
-      name:
-        (typeof payload.payer_name === "string" && payload.payer_name.trim()) ||
-        (typeof payload.payerName === "string" && payload.payerName.trim()) ||
-        null,
-      document:
-        (typeof payload.payer_document === "string" && payload.payer_document.trim()) ||
-        (typeof payload.payerDocument === "string" && payload.payerDocument.trim()) ||
-        null,
-      bank:
-        (typeof payload.payer_bank === "string" && payload.payer_bank.trim()) ||
-        (typeof payload.payerBank === "string" && payload.payerBank.trim()) ||
-        (typeof payload.bank_name === "string" && payload.bank_name.trim()) ||
-        null,
-    };
+    const payer = extractPixgatePayer(payload);
 
     if (!payment) {
       await markProcessed("payment_not_found");
