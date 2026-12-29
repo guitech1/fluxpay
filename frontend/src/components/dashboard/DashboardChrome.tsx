@@ -4,13 +4,13 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppLockGate } from "@/components/security/AppLockGate";
 
-function isCarteiraRoute(pathname: string | null): boolean {
+function isCarteiraDigitalRoute(pathname: string | null): boolean {
   if (!pathname) return false;
+  // Apenas a Carteira Digital (conta digital / KYC / Pix app-like).
+  // /dashboard/wallet (extrato + saque) DEVE manter sidebar e bottom nav.
   return (
     pathname === "/dashboard/carteira" ||
-    pathname.startsWith("/dashboard/carteira/") ||
-    pathname === "/dashboard/wallet" ||
-    pathname.startsWith("/dashboard/wallet/")
+    pathname.startsWith("/dashboard/carteira/")
   );
 }
 
@@ -18,6 +18,7 @@ function isCarteiraRoute(pathname: string | null): boolean {
  * Decide se o chrome do painel (Sidebar, Topbar, bottom nav, suporte)
  * aparece. Nas rotas da carteira digital renderiza só o conteúdo,
  * para ocupar a tela inteira no celular e no desktop.
+ * Extrato/saque (/dashboard/wallet) fica com o chrome normal.
  */
 export function DashboardChrome({
   sidebar,
@@ -39,7 +40,7 @@ export function DashboardChrome({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const carteiraOnly = isCarteiraRoute(pathname);
+  const carteiraOnly = isCarteiraDigitalRoute(pathname);
 
   const body = carteiraOnly ? (
     <div className="min-h-[100dvh] bg-flux-black text-white">{children}</div>
