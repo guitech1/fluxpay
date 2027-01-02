@@ -58,6 +58,11 @@ type SettingsPayload = {
     message?: string;
     updated_at?: string | null;
   };
+  digital_wallet_maintenance?: {
+    enabled?: boolean;
+    message?: string;
+    updated_at?: string | null;
+  };
   pix_generation_limit?: {
     enabled?: boolean;
     max_amount_cents?: number;
@@ -75,17 +80,22 @@ type ProductFeatures = {
 const DEFAULT_PIX_MSG =
   "Limite de geracao de PIX no momento: R$ {limit}. Aguarde e tente novamente em breve.";
 
+const DEFAULT_WALLET_MSG = "Carteira digital em manutenção.";
+
 export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
   const { data, loading, error, reload } = useAdminData<SettingsPayload>("/settings");
   const maintenance = data?.maintenance;
   const stopWd = data?.stop_withdrawals;
+  const walletMaint = data?.digital_wallet_maintenance;
   const pixLimit = data?.pix_generation_limit;
 
   const [savingMaint, setSavingMaint] = useState(false);
   const [savingStop, setSavingStop] = useState(false);
+  const [savingWallet, setSavingWallet] = useState(false);
   const [savingPix, setSavingPix] = useState(false);
   const [pixReais, setPixReais] = useState("50,00");
   const [pixMessage, setPixMessage] = useState(DEFAULT_PIX_MSG);
+  const [walletMessage, setWalletMessage] = useState(DEFAULT_WALLET_MSG);
 
   const [features, setFeatures] = useState<ProductFeatures | null>(null);
   const [featuresLoading, setFeaturesLoading] = useState(true);
@@ -104,6 +114,10 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
       setPixMessage(pixLimit.message || DEFAULT_PIX_MSG);
     }
   }, [pixLimit?.max_amount_cents, pixLimit?.message, pixLimit?.enabled]);
+
+  useEffect(() => {
+    if (walletMaint?.message) setWalletMessage(walletMaint.message);
+  }, [walletMaint?.message, walletMaint?.enabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,6 +213,23 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
       await reload();
     } finally {
       setSavingStop(false);
+    }
+  }
+
+  async function saveWalletMaintenance(enabled: boolean, reason: string) {
+    setSavingWallet(true);
+    try {
+      await adminFetch("/settings/digital-wallet-maintenance", {
+        method: "PUT",
+        body: {
+          enabled,
+          message: walletMessage.trim() || DEFAULT_WALLET_MSG,
+          reason,
+        },
+      });
+      await reload();
+    } finally {
+      setSavingWallet(false);
     }
   }
 
@@ -333,7 +364,56 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
         )}
       </div>
 
-      {/* Limite global de geração de PIX */}
+      {/* Manutenção Carteira Digital */}
+      <div className="card space-y-3 border-violet-500/20">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="font-medium">Manutenção da carteira digital</div>
+            <div className="text-sm text-flux-muted mt-1">
+              Bloqueia operações da área /dashboard/carteira (PIN, MED, tema, etc.). Mensagem
+              padrão: «Carteira digital em manutenção.»
+            </div>
+          </div>
+          <ReasonDialogTrigger
+            title={
+              walletMaint?.enabled
+                ? "Desligar manutenção da carteira digital"
+                : "Ligar manutenção da carteira digital"
+            }
+            description={
+              walletMaint?.enabled
+                ? "A carteira digital volta a operar normalmente."
+                : "Lojistas verão a mensagem de manutenção nas operações da carteira."
+            }
+            confirmLabel={walletMaint?.enabled ? "Desligar" : "Ligar"}
+            onConfirm={(reason) => saveWalletMaintenance(!walletMaint?.enabled, reason)}
+            disabled={savingWallet}
+            danger={!walletMaint?.enabled}
+          />
+        </div>
+        <label className="text-sm space-y-1 block">
+          <span className="text-flux-muted">Mensagem</span>
+          <input
+            className="input w-full"
+            value={walletMessage}
+            onChange={(e) => setWalletMessage(e.target.value)}
+            disabled={savingWallet}
+            placeholder={DEFAULT_WALLET_MSG}
+          />
+        </label>
+        <div className="text-sm">
+          Carteira digital:{" "}
+          <strong className={walletMaint?.enabled ? "text-amber-400" : ""}>
+            {walletMaint?.enabled ? "EM MANUTENÇÃO" : "NORMAL"}
+          </strong>
+          {walletMaint?.updated_at && (
+            <span className="text-flux-muted">
+              {" "}· atualizado em {new Date(walletMaint.updated_at).toLocaleString("pt-BR")}
+            </span>
+          )}
+        </div>
+      </div>
+
       <div className="card space-y-3 border-sky-500/20">
         <div>
           <div className="font-medium">Limite de geração de PIX (todas as contas)</div>
