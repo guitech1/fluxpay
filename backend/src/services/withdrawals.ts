@@ -240,6 +240,7 @@ export async function requestWithdrawal(params: {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new AppError(500, "api_error", "Resposta vazia ao criar pedido de saque.");
   let withdrawal = mapWithdrawalRow(row);
+  // Execução automática: só vai pro ADM se requires_manual_withdrawal_approval = true
   const requiresManual = await getRequiresManualWithdrawalApproval(params.organizationId);
   if (!requiresManual && withdrawal.status === "pending") {
     try {
@@ -306,6 +307,14 @@ export async function approveAndExecuteWithdrawal(params: { withdrawalId: string
   const { data: row, error } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", params.withdrawalId).maybeSingle();
   if (error || !row) throw new AppError(404, "not_found", "Pedido de saque nao encontrado.");
   let w = mapWithdrawalRow(row);
+
+  // Já finalizado ou em andamento: devolve o estado atual em vez de 409 genérico
+  if (w.status === "completed" || w.status === "processing") {
+    return w;
+  }
+  if (w.status === "rejected" || w.status === "failed") {
+    throw new AppError(400, "invalid_request", `Pedido nao pode ser enviado ao adquirente no status atual (${w.status}).`);
+  }
   if (w.status !== "pending" && w.status !== "approved") {
     throw new AppError(400, "invalid_request", `Pedido nao pode ser enviado ao adquirente no status atual (${w.status}).`);
   }
@@ -314,13 +323,66 @@ export async function approveAndExecuteWithdrawal(params: { withdrawalId: string
   }
   const stateBeforeApprove = w.status;
   if (w.status === "pending") {
-    const { data: approved, error: approveError } = await supabaseAdmin.from("withdrawal_requests").update({ status: "approved", approved_by: params.adminUserId, approved_at: new Date().toISOString(), reviewed_by: params.adminUserId, reviewed_at: new Date().toISOString() }).eq("id", w.id).eq("status", "pending").select("*").maybeSingle();
-    if (approveError || !approved) throw new AppError(409, "conflict", "O pedido de saque foi alterado por outra operação. Atualize o estado antes de tentar novamente.");
-    w = mapWithdrawalRow(approved);
+    const { data: approved, error: approveError } = await supabaseAdmin
+      .from("withdrawal_requests")
+      .update({
+        status: "approved",
+        approved_by: params.adminUserId,
+        approved_at: new Date().toISOString(),
+        reviewed_by: params.adminUserId,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", w.id)
+      .eq("status", "pending")
+      .select("*")
+      .maybeSingle();
+
+    if (approveError) {
+      console.error("[withdrawals] approve update error:", approveError);
+      throw new AppError(500, "api_error", "Falha ao aprovar o pedido de saque.");
+    }
+
+    if (!approved) {
+      // Corrida: outra operação mudou o status. Re-lê e segue se já estiver aprovado/processando/completo.
+      const { data: again } = await supabaseAdmin
+        .from("withdrawal_requests")
+        .select("*")
+        .eq("id", w.id)
+        .maybeSingle();
+      if (!again) throw new AppError(404, "not_found", "Pedido de saque nao encontrado.");
+      const refreshed = mapWithdrawalRow(again);
+      if (refreshed.status === "completed" || refreshed.status === "processing") {
+        return refreshed;
+      }
+      if (refreshed.status === "approved") {
+        w = refreshed;
+      } else {
+        throw new AppError(
+          409,
+          "conflict",
+          `O pedido de saque foi alterado (status atual: ${refreshed.status}). Atualize a lista e tente novamente.`
+        );
+      }
+    } else {
+      w = mapWithdrawalRow(approved);
+    }
   }
   if (isSmokeSubaccountWithdrawal(w)) {
-    const { data: claimed, error: claimError } = await supabaseAdmin.from("withdrawal_requests").update({ status: "processing" }).eq("id", w.id).eq("status", "approved").select("*").maybeSingle();
-    if (claimError || !claimed) throw new AppError(409, "conflict", "O pedido de saque já foi assumido por outra operação.");
+    const { data: claimed, error: claimError } = await supabaseAdmin
+      .from("withdrawal_requests")
+      .update({ status: "processing" })
+      .eq("id", w.id)
+      .eq("status", "approved")
+      .select("*")
+      .maybeSingle();
+    if (claimError || !claimed) {
+      const { data: again } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", w.id).maybeSingle();
+      if (again) {
+        const refreshed = mapWithdrawalRow(again);
+        if (refreshed.status === "processing" || refreshed.status === "completed") return refreshed;
+      }
+      throw new AppError(409, "conflict", "O pedido de saque já foi assumido por outra operação.");
+    }
     w = mapWithdrawalRow(claimed);
     await recordWithdrawalDecision({ withdrawalId: w.id, organizationId: w.organization_id, action: "approve", actorId: params.adminUserId, reason: params.note ?? null, stateBefore: stateBeforeApprove, stateAfter: "processing" });
     try {
@@ -330,8 +392,21 @@ export async function approveAndExecuteWithdrawal(params: { withdrawalId: string
       throw err instanceof AppError ? err : new AppError(502, "provider_error", "ERRO no saque da subconta Smoke.");
     }
   }
-  const { data: claimed, error: claimError } = await supabaseAdmin.from("withdrawal_requests").update({ status: "processing" }).eq("id", w.id).eq("status", "approved").select("*").maybeSingle();
-  if (claimError || !claimed) throw new AppError(409, "conflict", "O pedido de saque já foi assumido por outra operação ou precisa de reconciliação.");
+  const { data: claimed, error: claimError } = await supabaseAdmin
+    .from("withdrawal_requests")
+    .update({ status: "processing" })
+    .eq("id", w.id)
+    .eq("status", "approved")
+    .select("*")
+    .maybeSingle();
+  if (claimError || !claimed) {
+    const { data: again } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", w.id).maybeSingle();
+    if (again) {
+      const refreshed = mapWithdrawalRow(again);
+      if (refreshed.status === "processing" || refreshed.status === "completed") return refreshed;
+    }
+    throw new AppError(409, "conflict", "O pedido de saque já foi assumido por outra operação ou precisa de reconciliação.");
+  }
   w = mapWithdrawalRow(claimed);
   await recordWithdrawalDecision({ withdrawalId: w.id, organizationId: w.organization_id, action: "approve", actorId: params.adminUserId, reason: params.note ?? null, stateBefore: stateBeforeApprove, stateAfter: "processing" });
   const providerResult = await createWithdrawalWithFailover({ amountCents: w.net, pixKey: w.pix_key, pixKeyType: w.pix_key_type, description: `FluxPay saque ${String(w.id).slice(0, 8)}` });
