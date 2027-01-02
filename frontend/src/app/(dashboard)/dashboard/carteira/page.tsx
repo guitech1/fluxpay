@@ -71,7 +71,7 @@ const NOTE_CLASS = {
 export default async function CarteiraDigitalPage() {
   const { supabase, organization, environment } = await requireDashboardContext();
 
-  const [{ data: balance }, { data: txData }] = await Promise.all([
+  const [{ data: balance }, { data: txData }, { data: blockRow }] = await Promise.all([
     supabase.rpc("get_organization_balance", {
       p_organization_id: organization.id,
       p_environment: environment,
@@ -82,12 +82,21 @@ export default async function CarteiraDigitalPage() {
       .eq("environment", environment)
       .order("created_at", { ascending: false })
       .limit(6),
+    supabase
+      .from("organization_balance_blocks")
+      .select("amount_cents")
+      .eq("organization_id", organization.id)
+      .eq("environment", environment)
+      .maybeSingle(),
   ]);
 
   const balances = (balance || []) as { currency: string; available: number; pending: number }[];
   const primary = balances[0];
   const currency = primary?.currency || organization.default_currency || "BRL";
-  const available = primary?.available ?? 0;
+  const ledgerAvailable = primary?.available ?? 0;
+  const blocked = Math.max(0, Number(blockRow?.amount_cents || 0));
+  // Mesma regra do painel principal: disponível real = ledger - bloqueado
+  const available = Math.max(0, ledgerAvailable - blocked);
   const pending = primary?.pending ?? 0;
   const moves = (txData || []) as WalletMove[];
 
@@ -182,6 +191,7 @@ export default async function CarteiraDigitalPage() {
             available={formatCurrency(canOperate ? available : 0, currency)}
             pending={formatCurrency(canOperate ? pending : 0, currency)}
             total={formatCurrency(canOperate ? available + pending : 0, currency)}
+            blocked={canOperate && blocked > 0 ? formatCurrency(blocked, currency) : undefined}
           >
             {canOperate ? (
               <>
