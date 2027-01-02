@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "../config/supabase.js";
 import type { Environment } from "../types/index.js";
 
-type Signal = "high_amount" | "new_account_high_amount" | "off_hours" | "velocity" | "failure_spike" | "med_open";
+type Signal = "high_amount" | "new_account_high_amount" | "off_hours" | "velocity" | "failure_spike" | "med_open" | "burst" | "withdrawal_velocity" | "account_concentration";
 
 function localHour(iso: string, timezone?: string | null): number {
   try {
@@ -47,20 +47,31 @@ export async function getAdminSentinelSnapshot(environment: Environment) {
     for (const p of rows) {
       const amount = Number(p.amount) || 0;
       const hour = localHour(p.created_at, org?.timezone);
-      if (amount >= 500000) push(orgId, "high_amount", amount >= 2000000 ? "critical" : "high", "Movimentação de valor elevado", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; revisar origem e padrão da conta.`, amount, p.created_at, p.id);
-      if (ageDays <= 14 && amount >= 100000) push(orgId, "new_account_high_amount", "critical", "Conta nova com valor alto", `Conta criada há ${Math.max(0, Math.floor(ageDays))} dia(s), com PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`, amount, p.created_at, p.id);
-      if (hour >= 0 && hour < 5 && amount >= 50000) push(orgId, "off_hours", "medium", "Movimentação em horário atípico", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} entre 00h e 05h no fuso da conta.`, amount, p.created_at, p.id);
+      if (amount >= 100000) push(orgId, "high_amount", amount >= 500000 ? "critical" : "high", "Cobrança acima do limite de atenção", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; revisar origem e padrão da conta.`, amount, p.created_at, p.id);
+      if (ageDays <= 14 && amount >= 50000) push(orgId, "new_account_high_amount", amount >= 100000 ? "critical" : "high", "Conta nova com cobrança elevada", `Conta criada há ${Math.max(0, Math.floor(ageDays))} dia(s), com PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`, amount, p.created_at, p.id);
+      if (hour >= 0 && hour < 5 && amount >= 25000) push(orgId, "off_hours", "medium", "Movimentação em horário atípico", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} entre 00h e 05h no fuso da conta.`, amount, p.created_at, p.id);
     }
-    if (ageDays <= 14 && lastHour.length >= 8) push(orgId, "velocity", "high", "Aceleração em conta nova", `${lastHour.length} PIX criados na última hora; conta com até 14 dias.`, lastHour.reduce((s,p)=>s+(Number(p.amount)||0),0), lastHour[0]?.created_at, lastHour[0]?.id);
+    if (lastHour.length >= 10) push(orgId, "velocity", "high", "Pico de cobranças em uma hora", String(lastHour.length) + " cobranças criadas em 60 minutos; verificar automação ou abuso.", lastHour.reduce((s,p)=>s+(Number(p.amount)||0),0), lastHour[0]?.created_at, lastHour[0]?.id);
+    if (ageDays <= 14 && lastHour.length >= 3) push(orgId, "velocity", "critical", "Conta recente acelerando movimentações", String(lastHour.length) + " cobranças em 60 minutos numa conta com até 14 dias.", lastHour.reduce((s,p)=>s+(Number(p.amount)||0),0), lastHour[0]?.created_at, lastHour[0]?.id);
+    const lastDay = rows.filter(p => new Date(p.created_at).getTime() >= now - 86400000);
+    const dayTotal = lastDay.reduce((s,p)=>s+(Number(p.amount)||0),0);
+    if (lastDay.length >= 5 && dayTotal >= 300000) push(orgId, "account_concentration", "high", "Volume concentrado em 24 horas", String(lastDay.length) + " cobranças somando R$ " + (dayTotal/100).toFixed(2) + " nas últimas 24h.", dayTotal, lastDay[0]?.created_at, lastDay[0]?.id);
+    const amountBuckets = new Map<number, typeof lastDay>();
+    for (const p of lastDay) { const value=Number(p.amount)||0; amountBuckets.set(value,[...(amountBuckets.get(value)||[]),p]); }
+    for (const [value, matches] of amountBuckets) if (value >= 10000 && matches.length >= 5) push(orgId, "burst", "high", "Cobranças repetidas no mesmo valor", String(matches.length) + " cobranças de mesmo valor em 24h; possível teste ou automação abusiva.", value*matches.length, matches[0]?.created_at, matches[0]?.id);
     if (rows.length >= 10 && failureRate >= 0.5) push(orgId, "failure_spike", "high", "Pico de falhas", `${failed.length} de ${rows.length} cobranças falharam/cancelaram nos últimos 7 dias (${Math.round(failureRate*100)}%).`, 0, rows[0]?.created_at);
   }
 
   for (const w of withdrawals) {
-    if (Number(w.amount) >= 500000) push(w.organization_id, "high_amount", Number(w.amount) >= 2000000 ? "critical" : "high", "Saque de valor elevado", `Saque solicitado: R$ ${(Number(w.amount)/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}; status: ${w.status}.`, Number(w.amount), w.created_at, w.id);
+    if (Number(w.amount) >= 100000) push(w.organization_id, "high_amount", Number(w.amount) >= 500000 ? "critical" : "high", "Saque acima do limite de atenção", `Saque solicitado: R$ ${(Number(w.amount)/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}; status: ${w.status}.`, Number(w.amount), w.created_at, w.id);
     if (["failed", "rejected"].includes(String(w.status))) {
       const recentFails = (wdByOrg.get(w.organization_id) || []).filter(x => ["failed","rejected"].includes(String(x.status)) && new Date(x.created_at).getTime() >= now-86400000);
       if (recentFails.length >= 2 && recentFails[0]?.id === w.id) push(w.organization_id, "failure_spike", "high", "Saques com falhas repetidas", `${recentFails.length} saques falharam/rejeitaram nas últimas 24h.`, Number(w.amount), w.created_at, w.id);
     }
+  }
+  for (const [orgId, rows] of wdByOrg) {
+    const recent = rows.filter(w => new Date(w.created_at).getTime() >= now-86400000);
+    if (recent.length >= 3) push(orgId, "withdrawal_velocity", "high", "Sequência incomum de saques", String(recent.length) + " solicitações de saque nas últimas 24h; revisar titularidade e destino.", recent.reduce((s,w)=>s+(Number(w.amount)||0),0), recent[0]?.created_at, recent[0]?.id);
   }
   for (const m of meds) push(m.organization_id, "med_open", "critical", "MED em aberto", `Contestação MED aberta: ${m.reason}; status ${m.status}.`, 0, m.created_at, m.id);
 
