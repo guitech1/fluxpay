@@ -15,6 +15,11 @@ import {
   STOP_WITHDRAWALS_MESSAGE,
 } from "../services/payout-controls.js";
 import {
+  getDigitalWalletMaintenanceSettings,
+  setDigitalWalletMaintenance,
+  DIGITAL_WALLET_MAINTENANCE_MESSAGE,
+} from "../services/digital-wallet-controls.js";
+import {
   getGlobalPixGenerationLimit,
   setGlobalPixGenerationLimit,
   getOrgPixGenerationLimit,
@@ -213,12 +218,21 @@ router.get("/audit", async (req, res, next) => {
 
 router.get("/settings", async (_req, res, next) => {
   try {
-    const [maintenance, stop_withdrawals, pix_generation_limit] = await Promise.all([
-      getMaintenanceSettings(true),
-      getStopWithdrawalsSettings(true),
-      getGlobalPixGenerationLimit(true),
-    ]);
-    res.json({ data: { maintenance, stop_withdrawals, pix_generation_limit } });
+    const [maintenance, stop_withdrawals, pix_generation_limit, digital_wallet_maintenance] =
+      await Promise.all([
+        getMaintenanceSettings(true),
+        getStopWithdrawalsSettings(true),
+        getGlobalPixGenerationLimit(true),
+        getDigitalWalletMaintenanceSettings(true),
+      ]);
+    res.json({
+      data: {
+        maintenance,
+        stop_withdrawals,
+        pix_generation_limit,
+        digital_wallet_maintenance,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -311,7 +325,45 @@ router.put(
   }
 );
 
-/** Limite global de valor por cobranca PIX (todas as contas). */
+/** Manutenção só da Carteira Digital. */
+router.put(
+  "/settings/digital-wallet-maintenance",
+  requireAdminRole("superadmin", "admin"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          enabled: z.boolean(),
+          message: z.string().max(200).optional(),
+          reason: reasonSchema,
+        })
+        .parse(req.body);
+
+      const before = await getDigitalWalletMaintenanceSettings(true);
+      const value = await setDigitalWalletMaintenance({
+        enabled: body.enabled,
+        message: body.message || DIGITAL_WALLET_MAINTENANCE_MESSAGE,
+      });
+
+      await logAdminAction(req, {
+        action: body.enabled
+          ? "digital_wallet_maintenance.enable"
+          : "digital_wallet_maintenance.disable",
+        targetType: "platform_settings",
+        targetId: "digital_wallet_maintenance",
+        targetLabel: "digital_wallet_maintenance",
+        reason: body.reason,
+        stateBefore: before as unknown as Record<string, unknown>,
+        stateAfter: value as unknown as Record<string, unknown>,
+      });
+
+      res.json({ data: value });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 router.put(
   "/settings/pix-generation-limit",
   requireAdminRole("superadmin", "admin"),
@@ -350,7 +402,6 @@ router.put(
   }
 );
 
-/** Limite de PIX por organizacao (prevalece sobre o global quando enabled). */
 router.get("/organizations/:orgId/pix-generation-limit", async (req, res, next) => {
   try {
     const value = await getOrgPixGenerationLimit(req.params.orgId, true);
