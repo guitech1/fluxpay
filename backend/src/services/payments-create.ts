@@ -8,6 +8,7 @@ import { createChargeWithFailover } from "../providers/index.js";
 import { calculateFee } from "./fees.js";
 import { buildAttemptLog } from "./attempt-log.js";
 import { dispatchWebhook } from "./webhooks.js";
+import { assertPixGenerationAllowed } from "./pix-generation-limits.js";
 import {
   buildQueuedProviderResponse,
   buildConfirmingProviderResponse,
@@ -35,6 +36,9 @@ export async function createPayment(
   if (!input.amount || input.amount < 100) {
     throw new AppError(400, "invalid_request", "Valor mínimo é R$ 1,00.");
   }
+
+  // Limite global ou por conta (Admin > Plataforma / ficha da org)
+  await assertPixGenerationAllowed(organizationId, input.amount, paymentType);
 
   // Subcontas: só SmokePay. shop_id força provider exclusivo.
   const shopId = (input.shop_id || "").trim() || undefined;
@@ -113,7 +117,6 @@ export async function createPayment(
     .update({ provider_external_id: providerExternalId })
     .eq("id", paymentId);
 
-  // Preferência de taxa: subconta → smokepay; senão nexuspag (histórico).
   const preferredProviderId = (
     environment === "test" ? "sandbox" : shopId ? "smokepay" : "nexuspag"
   ) as AcquirerId;
@@ -143,7 +146,6 @@ export async function createPayment(
         shopId,
         platformFeePercent: input.platform_fee_percent,
         splits: input.splits,
-        // Subconta = só SmokePay (sem failover para outras adquirentes)
         forceProviderIds: shopId ? (["smokepay"] as AcquirerId[]) : undefined,
       },
       environment
@@ -278,8 +280,6 @@ export async function createPayment(
     });
   }
 
-  // Taxa SEMPRE pela regra FluxPay (calculateFee). fee/net da adquirente
-  // é só custo dela e NÃO pode sobrescrever margem da plataforma.
   const feeAmount = feeCalc.feeAmountCents;
   const netAmount = feeCalc.netAmountCents;
   const feeSnapshot: FeeRuleSnapshot = feeCalc.snapshot;
