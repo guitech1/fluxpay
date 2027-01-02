@@ -103,12 +103,11 @@ export function requireAdminRole(...roles: PlatformAdminRole[]) {
 
 /**
  * Grava uma acao administrativa na trilha de auditoria.
- * Falha aqui nunca derruba a acao em si, mas e sempre logada: uma acao sem
- * trilha e um problema operacional que precisa aparecer.
+ * DESATIVADO a pedido: nao grava mais nada em admin_audit_log.
  */
 export async function logAdminAction(
-  req: Request,
-  entry: {
+  _req: Request,
+  _entry: {
     action: string;
     targetType: string;
     targetId?: string | null;
@@ -118,24 +117,6 @@ export async function logAdminAction(
     stateAfter?: unknown;
   }
 ): Promise<void> {
-  try {
-    const admin = req.platformAdmin;
-    const forwarded = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim();
-
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_user_id: admin?.userId ?? null,
-      admin_email: admin?.email ?? null,
-      action: entry.action,
-      target_type: entry.targetType,
-      target_id: entry.targetId ?? null,
-      target_label: entry.targetLabel ?? null,
-      reason: entry.reason ?? null,
-      state_before: (entry.stateBefore as Record<string, unknown>) ?? null,
-      state_after: (entry.stateAfter as Record<string, unknown>) ?? null,
-      ip_address: forwarded || req.ip || null,
-      user_agent: (req.headers["user-agent"] as string | undefined) ?? null,
-    });
-  } catch (err) {
-    console.error("Falha ao gravar admin_audit_log:", err);
-  }
+  // Auditoria desativada — não registra mais ações no admin_audit_log.
+  return;
 }
