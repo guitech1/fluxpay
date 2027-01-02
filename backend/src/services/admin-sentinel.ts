@@ -13,7 +13,6 @@ function localHour(iso: string, timezone?: string | null): number {
 export async function getAdminSentinelSnapshot(environment: Environment) {
   const now = Date.now();
   const since = new Date(now - 7 * 86400000).toISOString();
-  const hourAgo = new Date(now - 3600000).toISOString();
   const [orgResult, paymentResult, withdrawalResult, medResult] = await Promise.all([
     supabaseAdmin.from("organizations").select("id, name, created_at, timezone, status"),
     supabaseAdmin.from("payments").select("id, organization_id, amount, currency, status, payment_type, created_at, paid_at, payer_name, provider").eq("environment", environment).gte("created_at", since).order("created_at", { ascending: false }).limit(1500),
@@ -34,7 +33,7 @@ export async function getAdminSentinelSnapshot(environment: Environment) {
   const alerts: Array<Record<string, unknown>> = [];
   const push = (orgId: string, signal: Signal, severity: "medium" | "high" | "critical", title: string, detail: string, amount = 0, createdAt = new Date().toISOString(), refId?: string) => {
     const org = orgs.get(orgId);
-    alerts.push({ id: refId || `${orgId}-${signal}-${createdAt}`, organization_id: orgId, organization_name: org?.name || "Conta desconhecida", signal, severity, title, detail, amount: Number(amount) || 0, created_at: createdAt, account_created_at: org?.created_at || null, reference_id: refId || null });
+    alerts.push({ id: `${orgId}-${signal}-${refId || createdAt}`, organization_id: orgId, organization_name: org?.name || "Conta desconhecida", signal, severity, title, detail, amount: Number(amount) || 0, created_at: createdAt, account_created_at: org?.created_at || null, reference_id: refId || null });
   };
 
   for (const [orgId, rows] of payByOrg) {
@@ -47,7 +46,7 @@ export async function getAdminSentinelSnapshot(environment: Environment) {
     for (const p of rows) {
       const amount = Number(p.amount) || 0;
       const hour = localHour(p.created_at, org?.timezone);
-      if (amount >= 100000) push(orgId, "high_amount", amount >= 500000 ? "critical" : "high", "Cobrança acima do limite de atenção", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; revisar origem e padrão da conta.`, amount, p.created_at, p.id);
+      if (amount > 100000) push(orgId, "high_amount", amount >= 500000 ? "critical" : "high", "Cobrança acima do limite de atenção", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; revisar origem e padrão da conta.`, amount, p.created_at, p.id);
       if (ageDays <= 14 && amount >= 50000) push(orgId, "new_account_high_amount", amount >= 100000 ? "critical" : "high", "Conta nova com cobrança elevada", `Conta criada há ${Math.max(0, Math.floor(ageDays))} dia(s), com PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`, amount, p.created_at, p.id);
       if (hour >= 0 && hour < 5 && amount >= 25000) push(orgId, "off_hours", "medium", "Movimentação em horário atípico", `PIX de R$ ${(amount / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} entre 00h e 05h no fuso da conta.`, amount, p.created_at, p.id);
     }
@@ -63,7 +62,7 @@ export async function getAdminSentinelSnapshot(environment: Environment) {
   }
 
   for (const w of withdrawals) {
-    if (Number(w.amount) >= 100000) push(w.organization_id, "high_amount", Number(w.amount) >= 500000 ? "critical" : "high", "Saque acima do limite de atenção", `Saque solicitado: R$ ${(Number(w.amount)/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}; status: ${w.status}.`, Number(w.amount), w.created_at, w.id);
+    if (Number(w.amount) >= 500000) push(w.organization_id, "high_amount", Number(w.amount) >= 2000000 ? "critical" : "high", "Saque de valor elevado", `Saque solicitado: R$ ${(Number(w.amount)/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}; status: ${w.status}.`, Number(w.amount), w.created_at, w.id);
     if (["failed", "rejected"].includes(String(w.status))) {
       const recentFails = (wdByOrg.get(w.organization_id) || []).filter(x => ["failed","rejected"].includes(String(x.status)) && new Date(x.created_at).getTime() >= now-86400000);
       if (recentFails.length >= 2 && recentFails[0]?.id === w.id) push(w.organization_id, "failure_spike", "high", "Saques com falhas repetidas", `${recentFails.length} saques falharam/rejeitaram nas últimas 24h.`, Number(w.amount), w.created_at, w.id);
