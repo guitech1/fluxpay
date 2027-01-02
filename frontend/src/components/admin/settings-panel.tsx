@@ -58,6 +58,12 @@ type SettingsPayload = {
     message?: string;
     updated_at?: string | null;
   };
+  pix_generation_limit?: {
+    enabled?: boolean;
+    max_amount_cents?: number;
+    message?: string;
+    updated_at?: string | null;
+  };
 };
 
 type ProductFeatures = {
@@ -66,18 +72,38 @@ type ProductFeatures = {
   international_enabled: boolean;
 };
 
+const DEFAULT_PIX_MSG =
+  "Limite de geracao de PIX no momento: R$ {limit}. Aguarde e tente novamente em breve.";
+
 export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
   const { data, loading, error, reload } = useAdminData<SettingsPayload>("/settings");
   const maintenance = data?.maintenance;
   const stopWd = data?.stop_withdrawals;
+  const pixLimit = data?.pix_generation_limit;
 
   const [savingMaint, setSavingMaint] = useState(false);
   const [savingStop, setSavingStop] = useState(false);
+  const [savingPix, setSavingPix] = useState(false);
+  const [pixReais, setPixReais] = useState("50,00");
+  const [pixMessage, setPixMessage] = useState(DEFAULT_PIX_MSG);
 
   const [features, setFeatures] = useState<ProductFeatures | null>(null);
   const [featuresLoading, setFeaturesLoading] = useState(true);
   const [featuresSaving, setFeaturesSaving] = useState(false);
   const [featuresError, setFeaturesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pixLimit) {
+      const cents = Number(pixLimit.max_amount_cents) || 0;
+      setPixReais(
+        (cents / 100).toLocaleString("pt-BR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      );
+      setPixMessage(pixLimit.message || DEFAULT_PIX_MSG);
+    }
+  }, [pixLimit?.max_amount_cents, pixLimit?.message, pixLimit?.enabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +128,18 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
       cancelled = true;
     };
   }, []);
+
+  function parseReaisToCents(v: string): number {
+    const n = Number(
+      String(v)
+        .replace(/\s/g, "")
+        .replace(/R\$\s?/i, "")
+        .replace(/\./g, "")
+        .replace(",", ".")
+    );
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.round(n * 100);
+  }
 
   async function saveFeatures(patch: Partial<ProductFeatures>, reason: string) {
     if (!canConfigure) return;
@@ -164,12 +202,29 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
     }
   }
 
+  async function savePixLimit(enabled: boolean, reason: string) {
+    setSavingPix(true);
+    try {
+      await adminFetch("/settings/pix-generation-limit", {
+        method: "PUT",
+        body: {
+          enabled,
+          max_amount_cents: parseReaisToCents(pixReais),
+          message: pixMessage.trim() || DEFAULT_PIX_MSG,
+          reason,
+        },
+      });
+      await reload();
+    } finally {
+      setSavingPix(false);
+    }
+  }
+
   if (loading) return <Loading />;
   if (error) return <Failed message={error} />;
 
   return (
     <div className="space-y-4">
-      {/* Produtos: cartão, boleto, internacional */}
       <div className="card space-y-3">
         <div>
           <div className="font-medium">Produtos (cartão, boleto, internacional)</div>
@@ -216,7 +271,6 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
         )}
       </div>
 
-      {/* Manutenção global do site */}
       <div className="card flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="font-medium">Modo de manutenção</div>
@@ -246,7 +300,6 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
         </span>
       </div>
 
-      {/* Parar TODOS os saques */}
       <div className="card flex flex-wrap items-center justify-between gap-4 border-amber-500/20">
         <div>
           <div className="font-medium">Parar todos os saques</div>
@@ -277,6 +330,67 @@ export function SettingsPanel({ canConfigure }: { canConfigure: boolean }) {
           <span className="text-flux-muted">
             {" "}· atualizado em {new Date(stopWd.updated_at).toLocaleString("pt-BR")}
           </span>
+        )}
+      </div>
+
+      {/* Limite global de geração de PIX */}
+      <div className="card space-y-3 border-sky-500/20">
+        <div>
+          <div className="font-medium">Limite de geração de PIX (todas as contas)</div>
+          <div className="text-sm text-flux-muted mt-1">
+            Quando ativo, nenhuma conta gera PIX acima do teto. Limite por conta (na ficha da
+            organização) prevalece se estiver ligado. Use {"{limit}"} na mensagem para inserir o valor.
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm space-y-1">
+            <span className="text-flux-muted">Teto (R$)</span>
+            <input
+              className="input w-full"
+              value={pixReais}
+              onChange={(e) => setPixReais(e.target.value)}
+              disabled={savingPix}
+              placeholder="50,00"
+            />
+          </label>
+          <label className="text-sm space-y-1 sm:col-span-2">
+            <span className="text-flux-muted">Mensagem ao lojista</span>
+            <input
+              className="input w-full"
+              value={pixMessage}
+              onChange={(e) => setPixMessage(e.target.value)}
+              disabled={savingPix}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">
+            Status:{" "}
+            <strong className={pixLimit?.enabled ? "text-amber-400" : ""}>
+              {pixLimit?.enabled ? "ATIVO" : "INATIVO"}
+            </strong>
+          </span>
+          <ReasonDialogTrigger
+            title={pixLimit?.enabled ? "Atualizar / manter limite global" : "Ativar limite global de PIX"}
+            description="Contas com limite individual ativo não usam este valor."
+            confirmLabel={pixLimit?.enabled ? "Salvar limite" : "Ativar limite"}
+            onConfirm={(reason) => savePixLimit(true, reason)}
+            disabled={savingPix}
+          />
+          {pixLimit?.enabled && (
+            <ReasonDialogTrigger
+              title="Desativar limite global de PIX"
+              description="Todas as contas sem override individual voltam a gerar PIX sem teto de plataforma."
+              confirmLabel="Desativar"
+              onConfirm={(reason) => savePixLimit(false, reason)}
+              disabled={savingPix}
+            />
+          )}
+        </div>
+        {pixLimit?.updated_at && (
+          <div className="text-xs text-flux-muted">
+            Atualizado em {new Date(pixLimit.updated_at).toLocaleString("pt-BR")}
+          </div>
         )}
       </div>
     </div>
