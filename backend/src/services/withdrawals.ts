@@ -291,7 +291,7 @@ export async function listAllWithdrawals(options: { status?: string; organizatio
 export async function rejectWithdrawal(params: { withdrawalId: string; adminUserId: string; reason: string }): Promise<WithdrawalRequest> {
   const { data: existing } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", params.withdrawalId).maybeSingle();
   if (existing && isSmokeSubaccountWithdrawal(mapWithdrawalRow(existing))) {
-    const { data, error } = await supabaseAdmin.from("withdrawal_requests").update({ status: "rejected", rejection_reason: params.reason, rejected_at: new Date().toISOString(), reviewed_by: params.adminUserId, reviewed_at: new Date().toISOString() }).eq("id", params.withdrawalId).eq("status", "pending").select("*").maybeSingle();
+    const { data, error } = await supabaseAdmin.from("withdrawal_requests").update({ status: "rejected", rejection_reason: params.reason, rejected_at: new Date().toISOString(), approved_by: params.adminUserId, approved_at: new Date().toISOString() }).eq("id", params.withdrawalId).eq("status", "pending").select("*").maybeSingle();
     if (error || !data) throw new AppError(400, "invalid_request", "Nao foi possivel rejeitar o saque da subconta.");
     return mapWithdrawalRow(data);
   }
@@ -321,12 +321,14 @@ export async function approveAndExecuteWithdrawal(params: { withdrawalId: string
   }
   const stateBeforeApprove = w.status;
   if (w.status === "pending") {
+    // Schema de produção (CI/fixture): approved_by / approved_at
+    // reviewed_* existia só na migration antiga e NÃO está no banco live.
     const { data: approved, error: approveError } = await supabaseAdmin
       .from("withdrawal_requests")
       .update({
         status: "approved",
-        reviewed_by: params.adminUserId,
-        reviewed_at: new Date().toISOString(),
+        approved_by: params.adminUserId,
+        approved_at: new Date().toISOString(),
       })
       .eq("id", w.id)
       .eq("status", "pending")
