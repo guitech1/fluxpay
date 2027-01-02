@@ -161,7 +161,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
           <div>
             <h2 className="font-medium">Verificação de identidade (KYC)</h2>
             <p className="text-sm text-flux-muted mt-1">
-              Contas antigas permanecem liberadas. Novas contas exigem aprovação documental, salvo liberação manual pelo ADM.
+              Contas antigas podem receber uma solicitação manual. Ao exigir ou pedir KYC novamente, a conta fica somente para consulta até a aprovação documental.
             </p>
           </div>
           <span className="text-sm">
@@ -221,7 +221,7 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
               className="btn-secondary text-sm"
               disabled={kycBusy}
               onClick={() => {
-                const reason = window.prompt("Motivo para pedir verificação de novo");
+                const reason = window.prompt("Motivo para exigir um novo KYC (a conta ficará bloqueada para operações até a aprovação)");
                 if (reason && reason.trim().length >= 5) {
                   postKyc({ action: "reset", reason: reason.trim() });
                 }

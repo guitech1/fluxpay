@@ -319,12 +319,15 @@ export async function adminSetKycRequired(params: {
     kyc_required_by: params.required ? params.adminUserId : null,
   };
 
-  // Ao passar a exigir de novo, zera status só se ainda não estiver verified.
-  // NÃO apaga kyc_verifications. Ao desligar (false), não mexe em kyc_status:
-  // os guards usam apenas kyc_required === true.
+  // Toda solicitação manual inicia uma nova obrigação documental, inclusive para
+  // contas antigas e contas que já tiveram uma verificação anterior. O histórico
+  // permanece intacto, mas uma aprovação antiga não libera a nova solicitação.
   if (params.required) {
-    const org = await getOrganizationKyc(params.organizationId);
-    if (org.kyc_status !== "verified") updates.kyc_status = "none";
+    updates.kyc_status = "none";
+    updates.kyc_verified_at = null;
+    updates.kyc_rejection_reason = null;
+    updates.kyc_document_type = null;
+    updates.kyc_document_masked = null;
   }
 
   const { data, error } = await supabaseAdmin
@@ -375,6 +378,13 @@ export async function adminResetKyc(params: {
   await supabaseAdmin
     .from("organizations")
     .update({
+      // "Pedir de novo" também ativa a obrigação para contas legadas.
+      // Sem nova aprovação documental, a conta fica em modo somente consulta.
+      kyc_required: true,
+      kyc_bypass: false,
+      kyc_bypass_reason: null,
+      kyc_required_at: new Date().toISOString(),
+      kyc_required_by: params.adminUserId,
       kyc_status: "none",
       kyc_verified_at: null,
       kyc_rejection_reason: params.reason,
