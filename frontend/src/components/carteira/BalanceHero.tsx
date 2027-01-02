@@ -12,11 +12,14 @@ export function BalanceHero({
   available,
   pending,
   total,
+  blocked,
   children,
 }: {
   available: string;
   pending: string;
   total: string;
+  /** Quando houver saldo bloqueado pelo ADM, mostra o chip em destaque. */
+  blocked?: string;
   children?: ReactNode;
 }) {
   const [hidden, setHidden] = useState(false);
@@ -52,6 +55,11 @@ export function BalanceHero({
       <div className="fxb-hero-chips">
         <span className="fxb-chip">A liberar {hidden ? mask : pending}</span>
         <span className="fxb-chip">Total {hidden ? mask : total}</span>
+        {blocked ? (
+          <span className="fxb-chip" style={{ color: "#f87171" }}>
+            Bloqueado {hidden ? mask : blocked}
+          </span>
+        ) : null}
       </div>
 
       {children && <div className="fxb-hero-actions">{children}</div>}
