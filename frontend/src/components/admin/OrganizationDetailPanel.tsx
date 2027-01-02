@@ -16,6 +16,7 @@ import { StatusBadge } from "@/components/dashboard/ui";
 import { ReleaseBalanceButton } from "./ReleaseBalanceButton";
 import { WithdrawalApprovalToggle } from "./WithdrawalApprovalToggle";
 import { BlockBalancePanel } from "./BlockBalancePanel";
+import { PixGenerationLimitPanel } from "./PixGenerationLimitPanel";
 
 const short = (v: string | null | undefined) => (v ? v.slice(0, 8) : "—");
 
@@ -152,6 +153,8 @@ export function OrganizationDetailPanel({ id, canAct }: { id: string; canAct: bo
       <WithdrawalApprovalToggle organizationId={id} canAct={canAct} />
 
       <BlockBalancePanel organizationId={id} canAct={canAct} />
+
+      <PixGenerationLimitPanel organizationId={id} canAct={canAct} />
 
       <div className="card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
