@@ -34,6 +34,7 @@ export function SentinelPanel() {
         <Metric label="Alertas" value={data.summary.total}/>
         <Metric label="Críticos" value={data.summary.critical}/>
         <Metric label="Risco alto" value={data.summary.high}/>
+        <Metric label="Atenção" value={data.summary.medium}/>
         <Metric label="MEDs abertos" value={data.open_meds}/>
       </div>
       <div className="card grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
