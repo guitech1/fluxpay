@@ -14,6 +14,13 @@ import {
   setStopWithdrawals,
   STOP_WITHDRAWALS_MESSAGE,
 } from "../services/payout-controls.js";
+import {
+  getGlobalPixGenerationLimit,
+  setGlobalPixGenerationLimit,
+  getOrgPixGenerationLimit,
+  setOrgPixGenerationLimit,
+  DEFAULT_PIX_LIMIT_MESSAGE,
+} from "../services/pix-generation-limits.js";
 import { retryDeliveryById } from "../services/webhooks.js";
 import {
   getPaymentByProviderReference,
@@ -206,11 +213,12 @@ router.get("/audit", async (req, res, next) => {
 
 router.get("/settings", async (_req, res, next) => {
   try {
-    const [maintenance, stop_withdrawals] = await Promise.all([
+    const [maintenance, stop_withdrawals, pix_generation_limit] = await Promise.all([
       getMaintenanceSettings(true),
       getStopWithdrawalsSettings(true),
+      getGlobalPixGenerationLimit(true),
     ]);
-    res.json({ data: { maintenance, stop_withdrawals } });
+    res.json({ data: { maintenance, stop_withdrawals, pix_generation_limit } });
   } catch (err) {
     next(err);
   }
@@ -267,7 +275,6 @@ router.put("/settings/maintenance", requireAdminRole("superadmin"), async (req, 
   }
 });
 
-/** Parar TODOS os saques / PIX out / transferências da carteira digital. */
 router.put(
   "/settings/stop-withdrawals",
   requireAdminRole("superadmin", "admin"),
@@ -298,6 +305,106 @@ router.put(
       });
 
       res.json({ data: value });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/** Limite global de valor por cobranca PIX (todas as contas). */
+router.put(
+  "/settings/pix-generation-limit",
+  requireAdminRole("superadmin", "admin"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          enabled: z.boolean(),
+          max_amount_cents: z.number().int().min(0).max(50_000_000_00),
+          message: z.string().max(280).optional(),
+          reason: reasonSchema,
+        })
+        .parse(req.body);
+
+      const before = await getGlobalPixGenerationLimit(true);
+      const value = await setGlobalPixGenerationLimit({
+        enabled: body.enabled,
+        max_amount_cents: body.max_amount_cents,
+        message: body.message || DEFAULT_PIX_LIMIT_MESSAGE,
+      });
+
+      await logAdminAction(req, {
+        action: body.enabled ? "pix_generation_limit.enable" : "pix_generation_limit.disable",
+        targetType: "platform_settings",
+        targetId: "pix_generation_limit",
+        targetLabel: "pix_generation_limit",
+        reason: body.reason,
+        stateBefore: before as unknown as Record<string, unknown>,
+        stateAfter: value as unknown as Record<string, unknown>,
+      });
+
+      res.json({ data: value });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/** Limite de PIX por organizacao (prevalece sobre o global quando enabled). */
+router.get("/organizations/:orgId/pix-generation-limit", async (req, res, next) => {
+  try {
+    const value = await getOrgPixGenerationLimit(req.params.orgId, true);
+    res.json({
+      data: {
+        organization_id: req.params.orgId,
+        ...value,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put(
+  "/organizations/:orgId/pix-generation-limit",
+  requireAdminRole("superadmin", "admin"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          enabled: z.boolean(),
+          max_amount_cents: z.number().int().min(0).max(50_000_000_00),
+          message: z.string().max(280).optional(),
+          reason: reasonSchema,
+        })
+        .parse(req.body);
+
+      const before = await getOrgPixGenerationLimit(req.params.orgId, true);
+      const value = await setOrgPixGenerationLimit({
+        organizationId: req.params.orgId,
+        enabled: body.enabled,
+        max_amount_cents: body.max_amount_cents,
+        message: body.message || DEFAULT_PIX_LIMIT_MESSAGE,
+      });
+
+      await logAdminAction(req, {
+        action: body.enabled
+          ? "organization.pix_generation_limit.enable"
+          : "organization.pix_generation_limit.disable",
+        targetType: "organization",
+        targetId: req.params.orgId,
+        targetLabel: req.params.orgId,
+        reason: body.reason,
+        stateBefore: before as unknown as Record<string, unknown>,
+        stateAfter: value as unknown as Record<string, unknown>,
+      });
+
+      res.json({
+        data: {
+          organization_id: req.params.orgId,
+          ...value,
+        },
+      });
     } catch (err) {
       next(err);
     }
