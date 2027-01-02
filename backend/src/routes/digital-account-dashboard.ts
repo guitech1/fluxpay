@@ -11,13 +11,46 @@ import {
   createMedRequest,
   listMedRequestsForOrg,
 } from "../services/med-requests.js";
+import {
+  assertDigitalWalletAllowed,
+  getDigitalWalletMaintenanceSettings,
+} from "../services/digital-wallet-controls.js";
 import { supabaseAdmin } from "../config/supabase.js";
 
 const router = Router();
 router.use(sessionAuth);
 
+/** Status de manutenção — sempre responde (para o painel mostrar o aviso). */
+router.get("/maintenance", requireRole("owner", "admin", "developer", "viewer"), async (_req, res, next) => {
+  try {
+    const s = await getDigitalWalletMaintenanceSettings();
+    res.json({
+      data: {
+        enabled: s.enabled,
+        message: s.message,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get("/summary", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
+    const maint = await getDigitalWalletMaintenanceSettings();
+    if (maint.enabled) {
+      res.status(503).json({
+        error: {
+          type: "service_unavailable",
+          message: maint.message,
+        },
+        data: {
+          maintenance: true,
+          message: maint.message,
+        },
+      });
+      return;
+    }
     const summary = await getDigitalAccountSummary(req.dashboardAuth!.organizationId);
     res.json({ data: summary });
   } catch (err) {
@@ -27,6 +60,7 @@ router.get("/summary", requireRole("owner", "admin", "developer", "viewer"), asy
 
 router.post("/pix-pin", requireRole("owner", "admin"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const schema = z.object({
       pix_pin: z.string().min(4).max(8),
       pix_pin_confirmation: z.string().min(4).max(8),
@@ -46,6 +80,7 @@ router.post("/pix-pin", requireRole("owner", "admin"), async (req, res, next) =>
 
 router.post("/pix-pin/verify", requireRole("owner", "admin"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const schema = z.object({ pix_pin: z.string().min(4).max(8) });
     const body = schema.parse(req.body);
     await verifyPixPin({
@@ -60,6 +95,7 @@ router.post("/pix-pin/verify", requireRole("owner", "admin"), async (req, res, n
 
 router.patch("/theme", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const schema = z.object({ theme: z.enum(["dark", "light"]) });
     const body = schema.parse(req.body);
     await setThemePreference({
@@ -72,9 +108,9 @@ router.patch("/theme", requireRole("owner", "admin", "developer", "viewer"), asy
   }
 });
 
-/** Pix elegíveis para MED — qualquer envio da carteira, menos rejeitado/falhou. */
 router.get("/med/transactions", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const orgId = req.dashboardAuth!.organizationId;
     const env = req.dashboardAuth!.environment;
 
@@ -94,7 +130,6 @@ router.get("/med/transactions", requireRole("owner", "admin", "developer", "view
       throw error;
     }
 
-    // Normaliza valores (centavos) para o front
     const rows = (data || []).map((row: Record<string, unknown>) => ({
       ...row,
       amount: Number(row.amount ?? 0),
@@ -110,6 +145,7 @@ router.get("/med/transactions", requireRole("owner", "admin", "developer", "view
 
 router.get("/med", requireRole("owner", "admin", "developer", "viewer"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const rows = await listMedRequestsForOrg({
       organizationId: req.dashboardAuth!.organizationId,
       environment: req.dashboardAuth!.environment,
@@ -122,6 +158,7 @@ router.get("/med", requireRole("owner", "admin", "developer", "viewer"), async (
 
 router.post("/med", requireRole("owner", "admin"), async (req, res, next) => {
   try {
+    await assertDigitalWalletAllowed();
     const schema = z.object({
       withdrawal_id: z.string().uuid(),
       reason: z.enum(["fraud", "wrong_amount", "no_agreement"]),
