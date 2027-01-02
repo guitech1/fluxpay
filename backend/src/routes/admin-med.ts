@@ -2,10 +2,12 @@ import { Router } from "express";
 import { z } from "zod";
 import { platformAdminAuth, requireAdminRole } from "../middleware/admin-auth.js";
 import { listAllMedRequests, updateMedRequestStatus } from "../services/med-requests.js";
+import { listAllAcquirerMeds } from "../services/acquirer-meds.js";
 
 const router = Router();
 router.use(platformAdminAuth);
 
+/** Solicitações MED abertas pelos lojistas (carteira). */
 router.get("/med", requireAdminRole("superadmin", "admin", "support"), async (req, res, next) => {
   try {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
@@ -15,6 +17,24 @@ router.get("/med", requireAdminRole("superadmin", "admin", "support"), async (re
     next(err);
   }
 });
+
+/**
+ * MEDs ao vivo nas adquirentes:
+ * NexusPag / GothamPay / SmokePay / ProfanusPay → GET /api/meds
+ * PixGate → saldo bloqueado + disputes/payments locais
+ */
+router.get(
+  "/med/acquirers",
+  requireAdminRole("superadmin", "admin", "support"),
+  async (_req, res, next) => {
+    try {
+      const data = await listAllAcquirerMeds();
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 router.patch(
   "/med/:id",
