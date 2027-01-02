@@ -1,3 +1,3 @@
 # Redeploy trigger
-# 2026-11-20 — fix: PIX na SmokePay sempre com subconta (shop_id auto da org)
+# 2027-01-02 — deploy: limite geracao PIX + manutencao carteira digital (Admin > Plataforma)
 # Production tracks main · site: https://fluxpay-sohn.netlify.app
